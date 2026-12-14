@@ -3,6 +3,7 @@ import os, pathlib, shutil, tempfile, subprocess
 src=pathlib.Path(__file__).resolve().parents[1]
 code=r'''namespace PHPMailer\PHPMailer {
  #[\AllowDynamicProperties] class PHPMailer {
+  const VERSION = '7.5.0';
   static $last;public function __construct($exceptions=true){self::$last=$this;}
   public function isSMTP(){} public function getSMTPInstance(){return $this->smtp??=new \stdClass;}
   public function setFrom($f,$n,$auto){$this->from=$f;}public function addAddress($a){$this->to=$a;}public function isHTML($b){}
@@ -51,7 +52,12 @@ with tempfile.TemporaryDirectory() as tmp:
  root=pathlib.Path(tmp)/'cms';shutil.copytree(src,root,ignore=shutil.ignore_patterns('storage','vendor','__pycache__'));(root/'storage').mkdir(mode=0o700);shutil.copy2(src/'storage/.htaccess',root/'storage/.htaccess')
  subprocess.run(['php','setup.php'],cwd=root,input='test-only-password-123\n',text=True,check=True)
  subprocess.run(['php','-d','sendmail_path=/nonexistent/service-cms-test-sendmail','-r',code],cwd=root,check=True)
+ # Reject outdated and unsupported preloaded libraries, even when Composer is unavailable.
+ for version in ('7.3.0', '7.4.0', '8.0.0'):
+  probe=r'''namespace PHPMailer\PHPMailer { class PHPMailer { const VERSION = 'TEST_VERSION'; } }
+namespace { require 'core.php'; if (smtpLibraryReady()) exit(1); }'''
+  subprocess.run(['php','-r',probe.replace('TEST_VERSION',version)],cwd=root,check=True)
  # If installed, independently check real PHPMailer can build a UTF-8 message without network access.
- if (src/'vendor/autoload.php').is_file():
+ if (src/'vendor/smtp/autoload.php').is_file():
   subprocess.run(['php','-r',r'''require 'core.php';if(!smtpLibraryReady())throw new RuntimeException('PHPMailer unavailable');$m=new PHPMailer\PHPMailer\PHPMailer(true);$m->isSMTP();$m->CharSet='UTF-8';$m->setFrom('sender@example.test');$m->addAddress('recipient@example.test');$m->Subject='Bazaltix CMS notification';$m->Body='Тест';if(!$m->preSend())throw new RuntimeException('preSend failed');echo 'Installed PHPMailer: offline MIME construction OK'.PHP_EOL;'''],cwd=src,check=True)
  else: print('PHPMailer package not installed; real library MIME check not run.')

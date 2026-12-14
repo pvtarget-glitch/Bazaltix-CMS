@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 INDEX = ROOT / 'INTEGRITY.json'
 EXTRA = ('.gitignore', '.gitattributes', 'storage/.gitkeep')
 FIXED = {
-    '.htaccess', 'composer.json', 'storage/.htaccess', 'public/.htaccess', 'public/index.php',
+    '.htaccess', 'composer.json', 'composer-smtp.json', 'storage/.htaccess', 'public/.htaccess', 'public/index.php',
     'public/uploads/.htaccess', 'public/uploads/.gitkeep', 'admin-src/order.txt',
     'deploy/notifications.example.json', 'deploy/apache.conf.example', 'deploy/nginx.conf.example',
     'examples/products.csv', 'examples/products.xlsx', 'examples/showcase.py',
@@ -78,7 +78,7 @@ def distribution(manifest):
         if name == START:
             target = 'README.md'
         elif (name in SITE_TOOLS or name in ('LICENSE.md', 'CHANGELOG.md', 'SECURITY.md',
-              'composer.json', '.htaccess', 'storage/.htaccess') or
+              'composer.json', 'composer-smtp.json', '.htaccess', 'storage/.htaccess') or
               ('/' not in name and name.endswith('.php')) or
               name.startswith(('api/', 'domain/', 'public/', 'deploy/', 'docs/install/', 'docs/user/'))):
             target = name

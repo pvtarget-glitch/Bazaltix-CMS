@@ -2,6 +2,7 @@
 !/storage/.htaccess
 !/storage/.gitkeep
 /vendor/
+/composer-smtp.lock
 /public/uploads/*
 !/public/uploads/.htaccess
 !/public/uploads/.gitkeep

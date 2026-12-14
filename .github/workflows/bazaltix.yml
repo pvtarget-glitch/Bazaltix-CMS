@@ -71,10 +71,11 @@ jobs:
       - name: Audit optional mail dependency and build offline MIME
         if: matrix.php == '8.2'
         run: |
+          export COMPOSER=composer-smtp.json
           composer validate --no-check-publish
-          composer install --no-interaction --no-plugins --no-scripts --no-dev --prefer-dist
+          composer update --no-interaction --no-plugins --no-scripts --no-dev --prefer-dist
           composer audit --no-dev --no-plugins
-          test -f vendor/autoload.php
+          test -f vendor/smtp/autoload.php
           python3 tests/smtp108.py
   offline:
     runs-on: ubuntu-22.04

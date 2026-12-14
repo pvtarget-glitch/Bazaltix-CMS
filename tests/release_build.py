@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert runtime['version']==before
         names = set(runtime['files'])
         assert sorted(z.namelist()) == sorted(prefix+n for n in names | {'INTEGRITY.json'})
-        assert {'tools/recover-update.php','tools/stage-update.py','tools/offline-backup.py',
+        assert {'composer-smtp.json','tools/recover-update.php','tools/stage-update.py','tools/offline-backup.py',
                 'tools/check-integrity.php','tools/sign-release.php','LICENSE.md','README.md',
                 'docs/install/UPDATE.md','public/assets/admin.js'} <= names
         for path, digest in runtime['files'].items():
