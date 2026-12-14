@@ -40,21 +40,28 @@ function slug(mixed $v): string
 }
 function atomic(string $file, string $data): void
 {
-    $tmp = tempnam(dirname($file), "tmp");
+    $directory = realpath(dirname($file));
+    if ($directory === false || !is_dir($directory)) {
+        throw new RuntimeException("Нет доступа к хранилищу.");
+    }
+    $tmp = @tempnam($directory, "tmp");
     if ($tmp === false) {
         throw new RuntimeException("Нет доступа к хранилищу.");
     }
     try {
-        if (file_put_contents($tmp, $data, LOCK_EX) === false) {
-            throw new RuntimeException("Ошибка записи.");
+        // tempnam can fall back to the system directory. Rename must stay local.
+        if (dirname($tmp) !== $directory || !@chmod($tmp, 0600)) {
+            throw new RuntimeException("Не удалось подготовить временный файл.");
         }
-        chmod($tmp, 0600);
-        if (!rename($tmp, $file)) {
+        if (@file_put_contents($tmp, $data, LOCK_EX) !== strlen($data)) {
+            throw new RuntimeException("Ошибка записи. Проверьте свободное место.");
+        }
+        if (!@rename($tmp, $file)) {
             throw new RuntimeException("Ошибка сохранения.");
         }
     } finally {
         if (is_file($tmp)) {
-            unlink($tmp);
+            @unlink($tmp);
         }
     }
 }

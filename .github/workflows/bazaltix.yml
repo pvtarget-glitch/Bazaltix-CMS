@@ -47,6 +47,7 @@ jobs:
           python3 tests/release_build.py
           php tests/catalog_media.php
           python3 tests/release_gate.py
+          python3 tests/storage_recovery.py
           python3 tests/smoke.py
         env:
           TEST_BROWSER: ${{ matrix.browser }}
@@ -55,6 +56,26 @@ jobs:
         run: |
           python3 tools/github_ci.py --candidate "$RUNNER_TEMP/fixture"
           python3 tests/updates2120.py --github --package "$RUNNER_TEMP/fixture/"*.zip
+      - name: Check authentication, roles and storage
+        if: matrix.browser == 'chromium'
+        run: |
+          python3 tests/storage_rc3.py
+          python3 tests/navigation_security.py
+          python3 tests/account_security.py
+          python3 tests/two_factor.py
+          python3 tests/sessions105.py
+          python3 tests/users140.py
+      - name: Exercise large SQLite site
+        if: matrix.php == '8.4' && matrix.browser == 'chromium'
+        run: python3 tools/scale-benchmark.py --requests 3 --memory-limit 128M
+      - name: Audit optional mail dependency and build offline MIME
+        if: matrix.php == '8.2'
+        run: |
+          composer validate --no-check-publish
+          composer install --no-interaction --no-plugins --no-scripts --no-dev --prefer-dist
+          composer audit --no-dev --no-plugins
+          test -f vendor/autoload.php
+          python3 tests/smtp108.py
   offline:
     runs-on: ubuntu-22.04
     timeout-minutes: 10
