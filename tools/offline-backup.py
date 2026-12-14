@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
 """Private offline SQLite snapshot, without materializing revision JSON in PHP."""
 import argparse, hashlib, json, os, re, shutil, sqlite3, tempfile
+from contextlib import closing
 from pathlib import Path
 
 def digest(p):
-    with p.open('rb') as f: return hashlib.file_digest(f,'sha256').hexdigest()
+    checksum = hashlib.sha256()
+    with p.open('rb') as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+            checksum.update(chunk)
+    return checksum.hexdigest()
+
 
 def check_tree(p):
     if p.is_symlink() or not p.is_dir(): raise ValueError(f'Некорректный каталог: {p}')
@@ -12,9 +18,9 @@ def check_tree(p):
         if x.is_symlink() or not (x.is_file() or x.is_dir()): raise ValueError(f'Недопустимый файл: {x}')
 
 def inspect(dbpath):
-    with sqlite3.connect(dbpath.as_uri()+'?mode=ro',uri=True) as db:
+    with closing(sqlite3.connect(dbpath.as_uri()+'?mode=ro',uri=True)) as db:
         if db.execute('PRAGMA quick_check').fetchall()!=[('ok',)]: raise ValueError('SQLite quick_check failed')
-        if db.execute('PRAGMA user_version').fetchone()!=(1,): raise ValueError('Требуется схема RC3/RC4/1.0.x (layout 1)')
+        if db.execute('PRAGMA user_version').fetchone()!=(1,): raise ValueError('Требуется схема SQLite layout 1')
         row=db.execute('SELECT payload FROM state WHERE id=1').fetchone()
         if not row: raise ValueError('Нет состояния сайта')
         state=json.loads(row[0]);
@@ -26,8 +32,8 @@ def inspect(dbpath):
 def verify(root):
     check_tree(root)
     manifest=json.loads((root/'manifest.json').read_text(encoding='utf-8'))
-    if manifest.get('format')!='service-cms-private-snapshot-1': raise ValueError('Неизвестный формат')
-    files={str(p.relative_to(root)):digest(p) for p in root.rglob('*') if p.is_file() and p.name!='manifest.json' and p.name not in ('site.sqlite-wal','site.sqlite-shm')}
+    if not isinstance(manifest,dict) or manifest.get('format')!='service-cms-private-snapshot-1': raise ValueError('Неизвестный формат')
+    files={str(p.relative_to(root)):digest(p) for p in root.rglob('*') if p.is_file() and p != root/'manifest.json'}
     if files!=manifest['files']: raise ValueError('Контрольные суммы или состав файлов не совпадают')
     if any((root/'storage'/n).exists() for n in ('site.sqlite-wal','site.sqlite-shm')): raise ValueError('Снимок не должен содержать WAL/SHM')
     state,counts=inspect(root/'storage/site.sqlite')
@@ -49,7 +55,8 @@ def create(src,dest):
     try:
         (tmp/'storage').mkdir(mode=0o700);(tmp/'public/uploads').mkdir(parents=True,mode=0o700)
         # Backup API includes committed WAL data, without reading the whole DB into RAM.
-        with sqlite3.connect((src/'storage/site.sqlite').as_uri()+'?mode=ro',uri=True) as old, sqlite3.connect(tmp/'storage/site.sqlite') as new:
+        source_uri = (src/'storage/site.sqlite').as_uri() + '?mode=ro'
+        with closing(sqlite3.connect(source_uri, uri=True)) as old, closing(sqlite3.connect(tmp/'storage/site.sqlite')) as new:
             old.backup(new,pages=128);new.execute('PRAGMA journal_mode=DELETE')
         for p in (src/'public/uploads').iterdir():
             if p.name in ('.htaccess','.gitkeep'): continue
@@ -74,5 +81,5 @@ if __name__=='__main__':
     a=p.parse_args()
     try:
         if a.cmd=='create' and not a.offline:p.error('Остановите сервер и фоновые записи; подтвердите --offline')
-        print(json.dumps(create(a.source,a.destination) if a.cmd=='create' else verify(a.snapshot.resolve()),ensure_ascii=False));print('Private snapshot verification OK')
+        print(json.dumps(create(a.source,a.destination) if a.cmd=='create' else verify(a.snapshot.absolute()),ensure_ascii=False));print('Private snapshot verification OK')
     except (ValueError,OSError,sqlite3.Error,KeyError,TypeError) as e:p.exit(1,f'Ошибка резервной копии: {e}\n')

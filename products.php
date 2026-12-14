@@ -64,7 +64,7 @@ function productClean(array $c, array $site): array
     $ids[PRODUCT_ROOT] = true;
     $paths = [];
     $skus = [];
-    $media = array_column($site["media"], "path");
+    $media = array_fill_keys(array_column($site["media"], "path"), true);
     foreach (["groups" => 100, "items" => 500] as $kind => $limit) {
         $rows = $c[$kind] ?? null;
         if (!is_array($rows) || !array_is_list($rows) || count($rows) > $limit) {
@@ -131,7 +131,7 @@ function productClean(array $c, array $site): array
                     throw new RuntimeException("Выберите до восьми фото.");
                 }
                 foreach ($images as $img) {
-                    if (!imagePath($img) || !in_array($img, $media, true)) {
+                    if (!is_string($img) || !isset($media[$img]) || !imagePath($img)) {
                         throw new RuntimeException("Фото отсутствует в медиатеке.");
                     }
                 }

@@ -53,16 +53,83 @@ jobs:
           python3 tests/install_web.py
           python3 tests/guide230.py
           python3 tests/release_build.py
+          php tests/catalog_media.php
+          python3 tests/release_gate.py
+          python3 tests/storage_recovery.py
+          python3 tests/smoke.py
         env:
           TEST_BROWSER: ${{ matrix.browser }}
       - name: Test installation archive and rollback
         if: matrix.php == '8.4' && matrix.browser == 'chromium'
         run: |
+          python3 tests/builder220.py
           python3 tools/github_ci.py --candidate "$RUNNER_TEMP/fixture"
           python3 tests/updates2120.py --github --package "$RUNNER_TEMP/fixture/"*.zip
+      - name: Check authentication, roles and storage
+        if: matrix.browser == 'chromium'
+        run: |
+          python3 tests/storage_rc3.py
+          python3 tests/admin_rc4.py
+          python3 tests/api_errors.py
+          python3 tests/navigation_security.py
+          python3 tests/account_security.py
+          python3 tests/two_factor.py
+          python3 tests/sessions105.py
+          python3 tests/users140.py
+      - name: Exercise large SQLite site
+        if: matrix.php == '8.4' && matrix.browser == 'chromium'
+        run: python3 tools/scale-benchmark.py --requests 3 --memory-limit 128M
+      - name: Audit optional mail dependency and build offline MIME
+        if: matrix.php == '8.2'
+        run: |
+          export COMPOSER=composer-smtp.json
+          composer validate --no-check-publish
+          composer update --no-interaction --no-plugins --no-scripts --no-dev --prefer-dist
+          composer audit --no-dev --no-plugins
+          test -f vendor/smtp/autoload.php
+          python3 tests/smtp108.py
+      - uses: actions/checkout@v4
+        if: matrix.php == '8.4' && matrix.browser == 'chromium'
+        with:
+          ref: 48d6cfa7b510f37b09a0bebf8dcf17cdccce0817
+          path: previous
+          persist-credentials: false
+      - name: Verify upgrade from 2.14.0 and rollback with a disposable signature
+        if: matrix.php == '8.4' && matrix.browser == 'chromium'
+        run: |
+          set -eu
+          python3 previous/tools/github_ci.py --candidate "$RUNNER_TEMP/prior"
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          php tools/sign-release.php keygen "$work/test.key" > "$work/bazaltix-release.pub"
+          python3 tools/build-release.py "$work/out" --previous 2.14.0 --secret "$work/test.key" --public "$work/bazaltix-release.pub"
+          cp "$work/bazaltix-release.pub" "$work/out/"
+          cmp "$RUNNER_TEMP/fixture/"*.zip "$work/out/"*.zip
+          python3 tests/stable_upgrade.py "$RUNNER_TEMP/prior/"*.zip "$work/out"
+  offline:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        python: ['3.8', '3.10']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_sqlite, sqlite3, gd, zip, sodium
+          coverage: none
+      - run: |
+          python3 tests/offline_backup.py
+          python3 tests/stage_update.py
   candidate:
     if: github.event_name != 'pull_request'
-    needs: check
+    needs: [check, offline]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -76,7 +143,7 @@ jobs:
           path: ${{ runner.temp }}/candidate/
           if-no-files-found: error
   release:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish Bazaltix CMS v2.14.0'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish Bazaltix CMS v2.14.1'
     needs: candidate
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -98,37 +165,37 @@ jobs:
       - name: Verify offline signature and prepare release assets
         run: |
           set -eu
-          cp .github/releases/v2.14.0.json dist/release-channel.json
+          cp .github/releases/v2.14.1.json dist/release-channel.json
           echo 'D/nysz8Q8eNIE2fEfN4UNihZmmwDy3Ovr9lhHTch9g0=' > dist/bazaltix-release.pub
           cp tools/sign-release.php dist/
           cd dist
           sha256sum -c SHA256SUMS.txt
-          sha256sum bazaltix-cms-v2.14.0.zip
-          php sign-release.php verify bazaltix-release.pub release-channel.json bazaltix-cms-v2.14.0.zip
-          sha256sum bazaltix-cms-v2.14.0.zip release-channel.json bazaltix-release.pub sign-release.php > SHA256SUMS.txt
+          sha256sum bazaltix-cms-v2.14.1.zip
+          php sign-release.php verify bazaltix-release.pub release-channel.json bazaltix-cms-v2.14.1.zip
+          sha256sum bazaltix-cms-v2.14.1.zip release-channel.json bazaltix-release.pub sign-release.php > SHA256SUMS.txt
       - uses: actions/checkout@v4
         with:
-          ref: cf7541f30843c89e2f0e32ac72b2e74b7ea0130b
+          ref: 48d6cfa7b510f37b09a0bebf8dcf17cdccce0817
           path: previous
           persist-credentials: false
-      - name: Test upgrade from compact RC5
+      - name: Test upgrade from compact 2.14.0
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           source "$RUNNER_TEMP/venv/bin/activate"
           pip install playwright
           python -m playwright install --with-deps chromium
-          python3 previous/tools/github_ci.py --candidate "$RUNNER_TEMP/rc5"
-          python tests/stable_upgrade.py "$RUNNER_TEMP/rc5/"*.zip dist
+          python3 previous/tools/github_ci.py --candidate "$RUNNER_TEMP/prior"
+          python tests/stable_upgrade.py "$RUNNER_TEMP/prior/"*.zip dist
       - name: Publish signed assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v2.14.0 --target "$GITHUB_SHA" --latest --title 'Bazaltix CMS 2.14.0 Stable' --notes-file .github/releases/v2.14.0.md dist/bazaltix-cms-v2.14.0.zip dist/release-channel.json dist/bazaltix-release.pub dist/sign-release.php dist/SHA256SUMS.txt
+          gh release create v2.14.1 --target "$GITHUB_SHA" --latest --title 'Bazaltix CMS 2.14.1 Stable' --notes-file .github/releases/v2.14.1.md dist/bazaltix-cms-v2.14.1.zip dist/release-channel.json dist/bazaltix-release.pub dist/sign-release.php dist/SHA256SUMS.txt
       - name: Verify live GitHub upgrade and rollback
         run: |
           for delay in 5 15 30; do
             sleep "$delay"
-            if "$RUNNER_TEMP/venv/bin/python" tests/stable_upgrade.py "$RUNNER_TEMP/rc5/"*.zip dist --live; then exit 0; fi
+            if "$RUNNER_TEMP/venv/bin/python" tests/stable_upgrade.py "$RUNNER_TEMP/prior/"*.zip dist --live; then exit 0; fi
           done
           exit 1
 """

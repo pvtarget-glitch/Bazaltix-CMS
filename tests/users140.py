@@ -39,6 +39,8 @@ with tempfile.TemporaryDirectory() as tmp:
    assert s.get(url+'users-list').status_code==403
    for a in ['users-save','settings','restore','security-policy','session-revoke-all','backup','update-status','update-inspect','update-install','update-rollback','media-clean','extension-change','redirect-add']:call(s,a,status=403)
    assert 'staff' not in state(s)
+   if s in (seo,op):
+    assert s.get(url+'state',headers={'X-Bazaltix-State':'shared-v1'}).json()==state(s)
   assert 'admin-toolbar' in ed.get(base).text and 'admin-toolbar' not in op.get(base).text
   assert state(op)['pages']==[] and 'settings' not in state(op)
   assert 'rows' in call(op,'requests-list',password=sp)

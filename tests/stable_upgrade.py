@@ -1,4 +1,4 @@
-"""Install v2.14.0 into a disposable compact RC5 site and exercise rollback."""
+"""Install the candidate over the last compact Stable site and exercise rollback."""
 import argparse
 import hashlib
 import json
@@ -21,8 +21,13 @@ parser.add_argument('--live', action='store_true')
 args = parser.parse_args()
 assets = args.assets.resolve()
 feed = json.loads((assets/'release-channel.json').read_bytes())
-package = assets/'bazaltix-cms-v2.14.0.zip'
-assert (feed['from'],feed['version']) == ('2.13.7','2.14.0')
+root_dir = Path(__file__).resolve().parents[1]
+source = '2.14.0'
+target = json.loads((root_dir/'INTEGRITY.json').read_bytes())['version']
+prior = json.loads((root_dir/f'.github/releases/v{source}.json').read_bytes())
+assert prior['version'] == source and hashlib.sha256(args.previous.read_bytes()).hexdigest() == prior['sha256']
+package = assets/f'bazaltix-cms-v{target}.zip'
+assert (feed['from'],feed['version']) == (source,target)
 assert feed['sha256'] == hashlib.sha256(package.read_bytes()).hexdigest()
 env = dict(os.environ, BAZALTIX_RELEASE_KEY=(assets/'bazaltix-release.pub').read_text().strip(),
            BAZALTIX_GITHUB_UPDATES='1' if args.live else '0')
@@ -31,7 +36,8 @@ env.pop('SERVICE_CMS_STORAGE',None)
 with tempfile.TemporaryDirectory() as tmp:
     with zipfile.ZipFile(args.previous) as old:
         old.extractall(tmp)
-    root = Path(tmp)/'service-cms-v2.13.7'
+    root = Path(tmp)/f'service-cms-v{source}'
+    previous_manifest = (root/'INTEGRITY.json').read_bytes()
     password = secrets.token_hex(20)
     def cli(*cmd, data=None):
         subprocess.run(['php',*cmd],cwd=root,env=env,input=data,text=True,check=True)
@@ -65,7 +71,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 cli('tools/check-integrity.php')
             def version():
                 return json.loads((root/'INTEGRITY.json').read_bytes())['version']
-            assert version()=='2.13.7'
+            assert version()==source
             center()
             if args.live:
                 assert 'GitHub' in page.inner_text('.update-version')
@@ -74,22 +80,24 @@ with tempfile.TemporaryDirectory() as tmp:
             page.click('[data-action=update-inspect]')
             page.wait_for_selector('[data-action=update-install]:enabled')
             confirm('update-install')
-            assert version()=='2.14.0'
+            assert version()==target
             with zipfile.ZipFile(package) as z:
-                assert (root/'INTEGRITY.json').read_bytes()==z.read('service-cms-v2.14.0/INTEGRITY.json')
+                assert (root/'INTEGRITY.json').read_bytes()==z.read(f'service-cms-v{target}/INTEGRITY.json')
             event=json.loads((root/'storage/updates/log.json').read_bytes())[0]
             snapshot=root/'storage/updates'/event['id']
             assert (snapshot/'site.sqlite').is_file()
             with sqlite3.connect(snapshot/'site.sqlite') as db:
                 assert db.execute('pragma quick_check').fetchone()==('ok',)
             assert list((snapshot/'uploads').glob('*.webp'))
-            print('RC5 -> 2.14.0 verified, source:', 'GitHub Releases' if args.live else 'local signed ZIP',flush=True)
+            print(f'{source} -> {target} verified, source:', 'GitHub Releases' if args.live else 'local signed ZIP',flush=True)
             page.reload()
             center()
             confirm('update-rollback')
-            assert version()=='2.13.7' and not (root/'storage/update.pending').exists()
+            assert version()==source and not (root/'storage/update.pending').exists()
+            assert (root/'INTEGRITY.json').read_bytes() == previous_manifest
+            assert not (root/'composer-smtp.json').exists()
             assert page.request.get('http://'+addr+'/').ok
-            print('Rollback to RC5 OK')
+            print(f'Rollback to {source} OK')
             browser.close()
     finally:
         server.terminate()

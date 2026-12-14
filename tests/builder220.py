@@ -32,13 +32,20 @@ with tempfile.TemporaryDirectory() as tmp:
      panel.get_by_text(label,exact=True).click()
      for key,val in values.items():panel.locator('[data-field='+key+']').select_option(val)
     page.locator('[data-build=points]').click()
-    page.locator('.builder-dialog input').fill('До изменений')
-    page.locator('.builder-dialog .primary').click()
-    page.locator('.builder-dialog .dismiss').click()
+    dialog=page.get_by_role('dialog',name='Снимки страницы')
+    original=dialog.element_handle()
+    for name in ['Проба '+str(i) for i in range(8)]+['До изменений']:
+     dialog.locator('input').fill(name)
+     dialog.locator('.primary').click()
+     assert original.evaluate('d => d.isConnected && d.open')
+     assert dialog.locator('[data-point="0"]').inner_text()=='Вернуть · '+name
+    assert dialog.locator('[data-point]').count()==8
+    assert 'Проба 0' not in dialog.inner_text()
+    dialog.locator('.dismiss').click()
     title=panel.locator('[data-field=title]').first
     title.fill('Пробный заголовок')
     page.locator('[data-build=points]').click()
-    page.locator('[data-point]').click()
+    dialog.get_by_role('button',name='Вернуть · До изменений').click()
     assert title.input_value()=='Выберите формат'
     page.locator('[data-action=edit-undo]').click()
     assert title.input_value()=='Пробный заголовок'

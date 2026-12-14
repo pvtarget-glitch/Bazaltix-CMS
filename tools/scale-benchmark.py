@@ -90,14 +90,14 @@ def run(src, tmp, args):
                         r = s.get(base+path(i),timeout=30,allow_redirects=False)
                         ms = (time.perf_counter()-start)*1000
                         assert r.status_code==200 and check(r), (name,r.status_code,r.headers.get('X-Service-Cache'),r.text[:90])
-                        return ms
+                        return ms, len(r.content)
                     peak.write_text('')
                     with concurrent.futures.ThreadPoolExecutor(workers) as pool:
-                        times = list(pool.map(get,range(args.requests)))
+                        times, sizes = zip(*pool.map(get,range(args.requests)))
                     values = list(map(int,peak.read_text().split()))
                     assert len(values)==len(times)
                     print(json.dumps(dict(pages=n,products=min(n,500),case=name,requests=len(times),
-                          median_ms=round(statistics.median(times),2),peak_MiB=max(values)/1048576)),flush=True)
+                          bytes=max(sizes),median_ms=round(statistics.median(times),2),peak_MiB=max(values)/1048576)),flush=True)
                 measure('cold',lambda i:route.replace('bench-'+str(n-1),'bench-'+str(n-1-i)),lambda r:r.headers.get('X-Service-Cache')=='MISS')
                 hit = lambda r:r.headers.get('X-Service-Cache')=='HIT' and not r.cookies
                 measure('hot',lambda i:route,hit)
@@ -106,6 +106,14 @@ def run(src, tmp, args):
                 measure('item',lambda i:'/products/model-42?test=1',lambda r:'Model 42' in r.text)
                 measure('admin',lambda i:'/admin',lambda r:'csrf-token' in r.text,admin)
                 measure('state',lambda i:'/admin?compact=1&api=state',lambda r:len(r.json()['pages'])==n,admin)
+                admin.headers['X-Bazaltix-State'] = 'shared-v1'
+                try:
+                    def shared_state(response):
+                        rows = response.json()['pages']
+                        return len(rows) == n and rows[-1]['published'] == '@draft'
+                    measure('state_shared',lambda i:'/admin?compact=1&api=state',shared_state,admin)
+                finally:
+                    del admin.headers['X-Bazaltix-State']
                 measure('products',lambda i:'/admin?api=products-list',lambda r:len(r.json()['items'])==min(n,500),admin)
             if args.browser:
                 browser_test(admin,base)

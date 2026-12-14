@@ -72,6 +72,7 @@ function factorThrottle(callable $fn): mixed
     umask(0077);
     $lock = fopen(accountAttemptFile("factor-attempts"), "c+");
     if (!$lock || !flock($lock, LOCK_EX)) {
+        if (is_resource($lock)) fclose($lock);
         throw new RuntimeException("Не удалось проверить код.");
     }
     try {
@@ -84,18 +85,12 @@ function factorThrottle(callable $fn): mixed
             throw new RuntimeException("Слишком много попыток. Повторите через несколько минут.");
         }
         $bucket["count"]++;
-        rewind($lock);
-        if (!ftruncate($lock, 0) || fwrite($lock, j($bucket)) === false || !fflush($lock)) {
-            throw new RuntimeException("Ошибка ограничения попыток.");
-        }
+        writeAttemptState($lock, $bucket);
         $result = $fn();
-        rewind($lock);
-        if (
-            !ftruncate($lock, 0) ||
-            fwrite($lock, j(["until" => 0, "count" => 0])) === false ||
-            !fflush($lock)
-        ) {
-            error_log("Bazaltix CMS: factor throttle reset failed");
+        try {
+            writeAttemptState($lock, ["until" => 0, "count" => 0]);
+        } catch (RuntimeException $e) {
+            logCmsFailure('factor-reset', $e);
         }
         return $result;
     } finally {

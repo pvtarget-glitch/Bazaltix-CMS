@@ -25,64 +25,8 @@ function runApi(?array $snapshot = null): never
     if (!userAllows($GLOBALS["d"], $action)) {
         reply(["error" => "Недостаточно прав."], 403);
     }
-    if($action==='industry-list' && $_SERVER['REQUEST_METHOD']==='GET')reply(['items'=>array_map(fn($r)=>array_slice($r,0,6),industries())]);
-    if ($action === "modules-list"  && $_SERVER["REQUEST_METHOD"] === "GET") reply(moduleReport($GLOBALS["d"]));
-    if ($action === "products-list" && $_SERVER["REQUEST_METHOD"] === "GET") {
-        reply(productReport($GLOBALS["d"])+["fields"=>SHEET_FIELDS]);
-    }
-    if ($action === "users-list" && $_SERVER["REQUEST_METHOD"] === "GET") {
-        reply(staffList());
-    }
-    if ($_SERVER["REQUEST_METHOD"] === "GET" && $action === "state") {
-        reply(editorState(null, $snapshot));
-    }
-    if ($_SERVER["REQUEST_METHOD"] === "GET" && $action === "diagnostics") {
-        reply(hostingDiagnostics(readActiveSite()));
-    }
-    if ($_SERVER["REQUEST_METHOD"] === "GET" && $action === "readiness") {
-        reply(releaseReadiness(readActiveSite()));
-    }
-    if ($_SERVER["REQUEST_METHOD"] === "GET" && $action === "factor-status") {
-        $d = readActiveSite();
-        reply([
-            "enabled" => secondFactorEnabled($d),
-            "remaining" => count(actorCredentials($d)["twoFactor"]["recovery"] ?? []),
-        ]);
-    }
-    if ($_SERVER["REQUEST_METHOD"] === "GET" && $action === "price-audit") {
-        try {
-            reply(["events" => priceJournalRead()]);
-        } catch (Throwable $e) {
-            reply(["error" => "Журнал цен недоступен."], 503);
-        }
-    }
-    if ($_SERVER["REQUEST_METHOD"] === "GET" && $action === "session-status") {
-        try {
-            reply(sessionOverview());
-        } catch (Throwable $e) {
-            reply(["error" => "Реестр сессий недоступен."], 503);
-        }
-    }
-    if ($_SERVER["REQUEST_METHOD"] === "GET" && $action === "notification-status") {
-        reply(noticeStatus());
-    }
-    if ($_SERVER["REQUEST_METHOD"] === "GET" && $action === "notification-settings") {
-        try {
-            reply(noticeSettings());
-        } catch (Throwable $e) {
-            reply(
-                ["error" => "Конфигурация оповещений недоступна. Проверьте закрытый файл на сервере."],
-                503,
-            );
-        }
-    }
-    if ($_SERVER["REQUEST_METHOD"] === "GET" && $action === "audit") {
-        try {
-            reply(["events" => auditRead()]);
-        } catch (Throwable $e) {
-            error_log("Bazaltix CMS: audit read failed");
-            reply(["error" => "Журнал недоступен."], 500);
-        }
+    if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+        serveApiRead($action, $snapshot);
     }
     if (
         $_SERVER["REQUEST_METHOD"] !== "POST" ||
@@ -226,8 +170,7 @@ function runApi(?array $snapshot = null): never
                 }
                 reply($result);
             } catch (PDOException $e) {
-                error_log("Bazaltix CMS: request storage failed");
-                reply(["error" => "Хранилище заявок недоступно."], 500);
+                apiFailure('requests', $e, 'Хранилище заявок недоступно.');
             }
         }
         if (in_array($action, ["factor-start", "factor-enable", "factor-disable"], true)) {
@@ -361,12 +304,54 @@ function runApi(?array $snapshot = null): never
     } catch (PageConflict $e) {
         reply(["error" => $e->getMessage()], 409);
     } catch (PDOException $e) {
-        error_log((string) $e);
-        reply(["error" => "Ошибка хранилища."], 500);
-    } catch (RuntimeException | JsonException $e) {
+        apiFailure('write', $e, 'Ошибка хранилища.');
+    } catch (RuntimeException $e) {
         reply(["error" => $e->getMessage()], 400);
+    } catch (JsonException $e) {
+        reply(["error" => "Некорректные данные JSON."], 400);
     } catch (Throwable $e) {
-        error_log((string) $e);
-        reply(["error" => "Ошибка сервера. Проверьте журналы и права доступа."], 500);
+        apiFailure('write', $e, 'Ошибка сервера. Проверьте журналы и права доступа.');
     }
+}
+
+function serveApiRead(string $action, ?array $snapshot): never
+{
+    try {
+        $result = match ($action) {
+            'industry-list' => ['items' => array_map(fn($r) => array_slice($r, 0, 6), industries())],
+            'modules-list' => moduleReport($GLOBALS['d']),
+            'products-list' => productReport($GLOBALS['d']) + ['fields' => SHEET_FIELDS],
+            'users-list' => staffList(),
+            'state' => editorState(null, $snapshot, ($_SERVER['HTTP_X_BAZALTIX_STATE'] ?? '') === 'shared-v1'),
+            'diagnostics' => hostingDiagnostics(readActiveSite()),
+            'readiness' => releaseReadiness(readActiveSite()),
+            'factor-status' => apiFactorStatus(readActiveSite()),
+            'price-audit' => ['events' => priceJournalRead()],
+            'session-status' => sessionOverview(),
+            'notification-status' => noticeStatus(),
+            'notification-settings' => noticeSettings(),
+            'audit' => ['events' => auditRead()],
+            default => reply(['error' => 'Недействительный запрос'], 403),
+        };
+        reply($result);
+    } catch (Throwable $e) {
+        // Only fixed labels reach the log. Never include request fields or exception text.
+        [$label, $message, $code] = match ($action) {
+            'price-audit' => ['price-audit', 'Журнал цен недоступен.', 503],
+            'session-status' => ['sessions', 'Реестр сессий недоступен.', 503],
+            'notification-settings' => ['notifications', 'Конфигурация оповещений недоступна. Проверьте закрытый файл на сервере.', 503],
+            'audit' => ['audit', 'Журнал недоступен.', 500],
+            'state' => ['state', 'Не удалось прочитать данные сайта.', 503],
+            default => ['read', 'Не удалось загрузить данные.', 500],
+        };
+        apiFailure($label, $e, $message, $code);
+    }
+}
+
+function apiFactorStatus(array $site): array
+{
+    return [
+        'enabled' => secondFactorEnabled($site),
+        'remaining' => count(actorCredentials($site)['twoFactor']['recovery'] ?? []),
+    ];
 }

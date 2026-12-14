@@ -21,9 +21,22 @@ function smtpConfig(array $x):array{
  if(!is_string($from)||strlen($from)>254||!filter_var($from,FILTER_VALIDATE_EMAIL)||preg_match('/[\r\n]/',$from))throw new RuntimeException('SMTP: укажите разрешённый адрес отправителя.');
  return ['host'=>strtolower($host),'port'=>$port,'security'=>$security,'user'=>$user,'password'=>$password,'from'=>$from];
 }
-function smtpLibraryReady():bool{
- if(!extension_loaded('openssl'))return false;
- try{if(!class_exists('PHPMailer\\PHPMailer\\PHPMailer',false)&&is_file(ROOT.'/vendor/autoload.php'))require_once ROOT.'/vendor/autoload.php';return class_exists('PHPMailer\\PHPMailer\\PHPMailer');}catch(Throwable $e){return false;}
+function smtpLibraryReady(): bool
+{
+    if (!extension_loaded('openssl')) return false;
+    $class = \PHPMailer\PHPMailer\PHPMailer::class;
+    try {
+        if (!class_exists($class, false)) {
+            $loader = ROOT . '/vendor/smtp/autoload.php';
+            if (!is_file($loader)) return false;
+            require_once $loader;
+        }
+        return class_exists($class) && defined($class . '::VERSION')
+            && version_compare($class::VERSION, '7.5.0', '>=')
+            && version_compare($class::VERSION, '8.0.0', '<');
+    } catch (Throwable $e) {
+        return false;
+    }
 }
 // Resolve once, reject non-global IPv4, and connect only to that checked address.
 // TLS verifies the original DNS name, not the numeric address. No plaintext fallback.
@@ -37,7 +50,6 @@ function smtpSendNotice(array $route,string $message,?callable $resolve=null):bo
  $GLOBALS['noticeDeliveryCode']='smtp-error';
  if(!smtpLibraryReady()){$GLOBALS['noticeDeliveryCode']='smtp-library-missing';return false;}
  try{
-  if(!class_exists('PHPMailer\\PHPMailer\\PHPMailer',false))require_once ROOT.'/vendor/autoload.php';
   $cfg=smtpConfig(['smtp_host'=>$route['host']??null,'smtp_port'=>$route['port']??null,'smtp_security'=>$route['security']??null,'smtp_user'=>$route['user']??null,'smtp_password'=>$route['password']??null,'smtp_from'=>$route['from']??null]);
   if(!filter_var($route['to']??'',FILTER_VALIDATE_EMAIL))return false;
   $ip=smtpPublicIp($cfg['host'],$resolve);if($ip===null){$GLOBALS['noticeDeliveryCode']='smtp-dns-or-address';return false;}

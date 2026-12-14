@@ -1,5 +1,15 @@
 <?php
 declare(strict_types=1);
+// public/index.php must remain byte-identical across in-place updates.
+// exit() is common on cache hits, redirects and API responses.
+if (isset($releaseGate) && is_resource($releaseGate)) {
+    register_shutdown_function(static function () use ($releaseGate): void {
+        if (is_resource($releaseGate)) {
+            flock($releaseGate, LOCK_UN);
+            fclose($releaseGate);
+        }
+    });
+}
 require __DIR__ . "/bootstrap.php";
 $requestStarted = hrtime(true);
 ini_set("display_errors", "0");
@@ -34,7 +44,7 @@ try {
         db()->commit();
     }
 } catch (Throwable $e) {
-    error_log("Bazaltix CMS: storage unavailable: " . get_class($e));
+    logCmsFailure('storage', $e);
     http_response_code(503);
     echo "Bazaltix CMS: проверьте PHP PDO SQLite, хранилище и инструкцию по обновлению.";
     exit();
@@ -66,8 +76,7 @@ if ($isAdmin) {
             $d = readActiveSite();
         } catch (Throwable $e) {
             if (isset($snapshotDb) && $snapshotDb->inTransaction()) $snapshotDb->rollBack();
-            error_log('Bazaltix CMS: editor snapshot unavailable: ' . get_class($e));
-            reply(['error'=>'Не удалось прочитать данные сайта.'], 503);
+            apiFailure('snapshot', $e, 'Не удалось прочитать данные сайта.', 503);
         }
     }
     if (
@@ -108,6 +117,7 @@ if ($isAdmin) {
             umask(0077);
             $lock = fopen(ROOT . "/storage/login.lock", "c+");
             if (!$lock || !flock($lock, LOCK_EX)) {
+                if (is_resource($lock)) fclose($lock);
                 throw new RuntimeException("Не удалось проверить вход.");
             }
             try {
@@ -124,10 +134,7 @@ if ($isAdmin) {
                 }
                 $attempt["count"]++;
                 $buckets[$peer] = $attempt;
-                rewind($lock);
-                ftruncate($lock, 0);
-                fwrite($lock, j($buckets));
-                fflush($lock);
+                writeAttemptState($lock, $buckets);
                 if ($action === "install") {
                     install(
                         is_string($_POST["password"] ?? null) ? $_POST["password"] : "",
@@ -163,11 +170,8 @@ if ($isAdmin) {
                     $GLOBALS["loginActor"] = $login;
                     $verified = verifySecondFactor($verified, s($_POST["code"] ?? "", 32));
                 }
-                rewind($lock);
-                ftruncate($lock, 0);
                 unset($buckets[$peer]);
-                fwrite($lock, j($buckets));
-                fflush($lock);
+                writeAttemptState($lock, $buckets);
                 forgetAdminSession();
                 $_SESSION = [];
                 if (!session_regenerate_id(true)) {
@@ -186,9 +190,13 @@ if ($isAdmin) {
                 flock($lock, LOCK_UN);
                 fclose($lock);
             }
+        } catch (PDOException | JsonException $e) {
+            logCmsFailure('authentication', $e);
+            $err = 'Не удалось выполнить вход. Проверьте хранилище сайта.';
         } catch (RuntimeException $e) {
-            unset($GLOBALS["loginActor"]);
             $err = $e->getMessage();
+        } finally {
+            unset($GLOBALS["loginActor"]);
         }
     }
     echo '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="csrf-token" content="' .

@@ -1,0 +1,7 @@
+{
+  "name": "bazaltix/optional-mailer",
+  "description": "Optional SMTP transport for Bazaltix CMS",
+  "license": "MIT",
+  "require": { "php": ">=8.2", "ext-openssl": "*", "phpmailer/phpmailer": "^7.5.0" },
+  "config": { "allow-plugins": false, "sort-packages": true, "vendor-dir": "vendor/smtp" }
+}

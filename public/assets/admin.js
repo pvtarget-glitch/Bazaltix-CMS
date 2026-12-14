@@ -289,6 +289,7 @@ async function api(action, payload = {}, raw = false, automatic = false) {
       method: read ? 'GET' : 'POST',
       headers: {
         'X-CSRF-Token': csrf,
+        ...(action === 'state' ? { 'X-Bazaltix-State': 'shared-v1' } : {}),
         ...(multipart ? {} : { 'Content-Type': 'application/json' }),
         ...(grant ? { 'X-Step-Up': grant } : {}),
       },
@@ -316,7 +317,15 @@ async function api(action, payload = {}, raw = false, automatic = false) {
     } catch {}
     throw Object.assign(Error(msg), { status: r.status });
   }
-  return raw ? r : r.json();
+  if (raw) return r;
+  const result = await r.json();
+  if (action === 'state') {
+    for (const row of result.pages) {
+      // Draft edits must never mutate the published copy.
+      if (row.published === '@draft') row.published = clone(row.draft);
+    }
+  }
+  return result;
 }
 
 async function mutate(action, id, data, settingsRev = null) {
@@ -446,7 +455,7 @@ function shell(content) {
     ['search', '⌕', 'Поиск'],
     ['help', '?', 'Справка'],
   ];
-  root.innerHTML = `<div class="layout"><aside><a class="brand" href="/admin"><span class="mark" aria-hidden="true"></span><span>Bazaltix CMS<small>2.14.0 Stable</small></span></a><button type="button" class="expand-nav" data-work="nav" aria-expanded="false">Все разделы</button><nav>${panelNavigation(nav)}</nav><div class="side-bottom"><a href="/" target="_blank" rel="noopener">${panelIcon("open")} Открыть сайт</a><form method="post"><input type="hidden" name="csrf" value="${esc(csrf)}"><button name="action" value="logout">Выйти</button></form><small>v${esc(state.version)} · ${esc(state.storageMode.toUpperCase())}</small></div></aside><main class="main"><div class="topbar"><span>${isOwner() ? 'Управление сайтом' : esc(state.account.login) + ' · ' + roleTitles[state.account.role]}</span>${interfaceSelector()}<button type="button" data-work="theme">${panelDark?'☀ Светлая':'☾ Тёмная'}</button><button type="button" id="trusted-status" class="pill" data-action="trusted-stop" title="Завершить доверенный режим" hidden></button><span id="dirty-indicator" role="status" class="pill" ${dirty ? '' : 'hidden'}>Несохранённые изменения</span>${button('nav', '⌕ Поиск', '', 'data-view="search"')}<span class="pill ${state.settings?.live ? 'published' : ''}">${state.settings?.live ? 'Индексация разрешена' : 'Демонстрационный режим'}</span></div><div id="mode-tools"></div>${panelTrail(nav)}<div id="messages"></div><div id="security-welcome" hidden></div>${content}</main></div>`;
+  root.innerHTML = `<div class="layout"><aside><a class="brand" href="/admin"><span class="mark" aria-hidden="true"></span><span>Bazaltix CMS<small>${esc(state.version)}</small></span></a><button type="button" class="expand-nav" data-work="nav" aria-expanded="false">Все разделы</button><nav>${panelNavigation(nav)}</nav><div class="side-bottom"><a href="/" target="_blank" rel="noopener">${panelIcon("open")} Открыть сайт</a><form method="post"><input type="hidden" name="csrf" value="${esc(csrf)}"><button name="action" value="logout">Выйти</button></form><small>v${esc(state.version)} · ${esc(state.storageMode.toUpperCase())}</small></div></aside><main class="main"><div class="topbar"><span>${isOwner() ? 'Управление сайтом' : esc(state.account.login) + ' · ' + roleTitles[state.account.role]}</span>${interfaceSelector()}<button type="button" data-work="theme">${panelDark?'☀ Светлая':'☾ Тёмная'}</button><button type="button" id="trusted-status" class="pill" data-action="trusted-stop" title="Завершить доверенный режим" hidden></button><span id="dirty-indicator" role="status" class="pill" ${dirty ? '' : 'hidden'}>Несохранённые изменения</span>${button('nav', '⌕ Поиск', '', 'data-view="search"')}<span class="pill ${state.settings?.live ? 'published' : ''}">${state.settings?.live ? 'Индексация разрешена' : 'Демонстрационный режим'}</span></div><div id="mode-tools"></div>${panelTrail(nav)}<div id="messages"></div><div id="security-welcome" hidden></div>${content}</main></div>`;
   applyInterfaceMode();
   if(view==="editor") bindListMoves();
   flash(notice, error);
@@ -2117,7 +2126,7 @@ async function loadNoticeStatus() {
         'transport-error': 'Ошибка доставки',
         'mail-unavailable': 'PHP mail: почтовая служба отсутствует',
         'mail-error': 'PHP mail: ошибка передачи',
-        'smtp-library-missing': 'SMTP: установите PHPMailer',
+        'smtp-library-missing': 'SMTP: установите или обновите PHPMailer',
         'smtp-dns-or-address': 'SMTP: DNS или недопустимый адрес',
         'smtp-auth': 'SMTP: ошибка авторизации',
         'smtp-tls': 'SMTP: ошибка TLS / сертификата',
@@ -2158,7 +2167,7 @@ async function loadNoticeSettings() {
   try {
     const r = await api('notification-settings');
     if (!target.isConnected) return;
-    target.innerHTML = `<form id="notification-settings-form" autocomplete="off" method="post" action="/admin"><h3>Электронная почта</h3><label class="check"><input type="checkbox" name="emailEnabled" ${r.emailEnabled ? 'checked' : ''}> Включить Email</label><label>Адрес получателя<input type="email" name="email" maxlength="254" placeholder="${r.emailSet ? 'Адрес сохранён — оставьте пустым' : 'admin@example.test'}" autocomplete="off"></label><label>Способ отправки<select name="emailTransport"><option value="mail" ${r.emailTransport !== 'smtp' ? 'selected' : ''}>Почтовая служба хостинга (PHP mail)</option><option value="smtp" ${r.emailTransport === 'smtp' ? 'selected' : ''}>SMTP с авторизацией</option></select></label><div id="smtp-fields" ${r.emailTransport === 'smtp' ? '' : 'hidden'}><p class="muted">${r.smtpReady ? 'SMTP-библиотека установлена.' : 'Для SMTP установите PHPMailer: composer install --no-dev --prefer-dist (см. docs/install/NOTIFICATIONS.md).'}</p><label>Провайдер (заполнить сервер)<select name="smtpPreset"><option value="">Свой SMTP / выбрать провайдера</option>${(r.smtpProviders || []).map((p, i) => `<option value="${i}" ${p.unsupported ? 'disabled' : ''}>${esc(p.name)}</option>`).join('')}</select></label><label>SMTP-сервер<input name="smtpHost" maxlength="253" value="${esc(r.smtpHost || '')}" placeholder="smtp.example.org"></label><label>Порт и шифрование<select name="smtpPair"><option value="465" ${r.smtpPort !== 587 ? 'selected' : ''}>465 · TLS</option><option value="587" ${r.smtpPort === 587 ? 'selected' : ''}>587 · STARTTLS</option></select></label><label>Логин<input name="smtpUser" maxlength="254" autocomplete="off" placeholder="${r.smtpUserSet ? 'Логин сохранён — оставьте пустым' : 'Полный адрес почты'}"></label><label>Пароль приложения<input name="smtpPassword" type="password" maxlength="256" autocomplete="new-password" placeholder="${r.smtpPasswordSet ? 'Пароль сохранён — оставьте пустым' : 'Введите пароль приложения'}"></label><label>Адрес отправителя<input name="smtpFrom" type="email" maxlength="254" autocomplete="off" placeholder="${r.smtpFromSet ? 'Адрес сохранён — оставьте пустым' : 'Обычно адрес SMTP-аккаунта'}"></label></div><details><summary>Справка по почтовым провайдерам</summary>${(r.smtpProviders || []).map((p) => `<div class="item-row"><div><strong>${esc(p.name)}</strong><small>${esc(p.host)} · ${p.port} · ${p.security === 'smtps' ? 'TLS' : 'STARTTLS'}</small><p>${esc(p.help)}</p><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">Официальная справка</a></div></div>`).join('')}<p class="muted">Не используйте основной пароль почты, если доступен пароль приложения. Адрес получателя может отличаться от адреса отправителя. OAuth2 не поддерживается.</p></details><h3>Telegram</h3><label class="check"><input type="checkbox" name="telegramEnabled" ${r.telegramEnabled ? 'checked' : ''}> Включить Telegram</label><label>Bot Token<input type="password" name="token" maxlength="128" autocomplete="new-password" placeholder="${r.tokenSet ? 'Токен сохранён — оставьте пустым' : 'Введите токен бота'}"></label><label>Chat ID<input name="chat" maxlength="21" autocomplete="off" placeholder="${r.chatSet ? 'Chat ID сохранён — оставьте пустым' : 'Введите Chat ID'}"></label><p class="muted">Пустые поля сохраняют прежние значения. Сохранённые реквизиты не выдаются в браузер.</p><h3>События</h3>${r.available.map((e) => `<label class="check"><input type="checkbox" name="events" value="${esc(e)}" ${r.events.includes(e) ? 'checked' : ''}> ${esc(noticeEventLabels[e] || e)}</label>`).join('')}<input type="hidden" name="revision" value="${esc(r.revision)}"><button type="submit" class="primary">Сохранить оповещения</button></form><p class="muted">Тест ставит сообщение в очередь. Ручная доставка обрабатывает не более одного сообщения на канал; подтверждение доставки смотрите в почте или чате.</p>${button('notice-test', 'Поставить тест в очередь')}${button('notice-dispatch', 'Обработать очередь вручную')}<div id="notice-delivery-log"></div>`;
+    target.innerHTML = `<form id="notification-settings-form" autocomplete="off" method="post" action="/admin"><h3>Электронная почта</h3><label class="check"><input type="checkbox" name="emailEnabled" ${r.emailEnabled ? 'checked' : ''}> Включить Email</label><label>Адрес получателя<input type="email" name="email" maxlength="254" placeholder="${r.emailSet ? 'Адрес сохранён — оставьте пустым' : 'admin@example.test'}" autocomplete="off"></label><label>Способ отправки<select name="emailTransport"><option value="mail" ${r.emailTransport !== 'smtp' ? 'selected' : ''}>Почтовая служба хостинга (PHP mail)</option><option value="smtp" ${r.emailTransport === 'smtp' ? 'selected' : ''}>SMTP с авторизацией</option></select></label><div id="smtp-fields" ${r.emailTransport === 'smtp' ? '' : 'hidden'}><p class="muted">${r.smtpReady ? 'SMTP-библиотека установлена.' : 'Для SMTP установите PHPMailer 7.5 или новее в ветке 7.x по инструкции docs/install/NOTIFICATIONS.md (composer-smtp.json).'}</p><label>Провайдер (заполнить сервер)<select name="smtpPreset"><option value="">Свой SMTP / выбрать провайдера</option>${(r.smtpProviders || []).map((p, i) => `<option value="${i}" ${p.unsupported ? 'disabled' : ''}>${esc(p.name)}</option>`).join('')}</select></label><label>SMTP-сервер<input name="smtpHost" maxlength="253" value="${esc(r.smtpHost || '')}" placeholder="smtp.example.org"></label><label>Порт и шифрование<select name="smtpPair"><option value="465" ${r.smtpPort !== 587 ? 'selected' : ''}>465 · TLS</option><option value="587" ${r.smtpPort === 587 ? 'selected' : ''}>587 · STARTTLS</option></select></label><label>Логин<input name="smtpUser" maxlength="254" autocomplete="off" placeholder="${r.smtpUserSet ? 'Логин сохранён — оставьте пустым' : 'Полный адрес почты'}"></label><label>Пароль приложения<input name="smtpPassword" type="password" maxlength="256" autocomplete="new-password" placeholder="${r.smtpPasswordSet ? 'Пароль сохранён — оставьте пустым' : 'Введите пароль приложения'}"></label><label>Адрес отправителя<input name="smtpFrom" type="email" maxlength="254" autocomplete="off" placeholder="${r.smtpFromSet ? 'Адрес сохранён — оставьте пустым' : 'Обычно адрес SMTP-аккаунта'}"></label></div><details><summary>Справка по почтовым провайдерам</summary>${(r.smtpProviders || []).map((p) => `<div class="item-row"><div><strong>${esc(p.name)}</strong><small>${esc(p.host)} · ${p.port} · ${p.security === 'smtps' ? 'TLS' : 'STARTTLS'}</small><p>${esc(p.help)}</p><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">Официальная справка</a></div></div>`).join('')}<p class="muted">Не используйте основной пароль почты, если доступен пароль приложения. Адрес получателя может отличаться от адреса отправителя. OAuth2 не поддерживается.</p></details><h3>Telegram</h3><label class="check"><input type="checkbox" name="telegramEnabled" ${r.telegramEnabled ? 'checked' : ''}> Включить Telegram</label><label>Bot Token<input type="password" name="token" maxlength="128" autocomplete="new-password" placeholder="${r.tokenSet ? 'Токен сохранён — оставьте пустым' : 'Введите токен бота'}"></label><label>Chat ID<input name="chat" maxlength="21" autocomplete="off" placeholder="${r.chatSet ? 'Chat ID сохранён — оставьте пустым' : 'Введите Chat ID'}"></label><p class="muted">Пустые поля сохраняют прежние значения. Сохранённые реквизиты не выдаются в браузер.</p><h3>События</h3>${r.available.map((e) => `<label class="check"><input type="checkbox" name="events" value="${esc(e)}" ${r.events.includes(e) ? 'checked' : ''}> ${esc(noticeEventLabels[e] || e)}</label>`).join('')}<input type="hidden" name="revision" value="${esc(r.revision)}"><button type="submit" class="primary">Сохранить оповещения</button></form><p class="muted">Тест ставит сообщение в очередь. Ручная доставка обрабатывает не более одного сообщения на канал; подтверждение доставки смотрите в почте или чате.</p>${button('notice-test', 'Поставить тест в очередь')}${button('notice-dispatch', 'Обработать очередь вручную')}<div id="notice-delivery-log"></div>`;
     const f = target.querySelector('form');
     f.elements.emailTransport.addEventListener('change', () => {
       f.querySelector('#smtp-fields').hidden = f.elements.emailTransport.value !== 'smtp';
@@ -2814,7 +2823,7 @@ registerAction(['package-load'], async ({ el }) => {
 });
 registerAction(['theme-download'], ({ id }) => {
   const { title, design } = get(state.designThemes, id);
-  downloadJson({ format: 'service-cms.theme/1', title, design }, 'service-cms-theme-' + id + '.json');
+  downloadJson({ format: 'service-cms.theme/1', title, design }, 'bazaltix-cms-theme-' + id + '.json');
 });
 const sectionLooks = [
   ['Лаконичный', { variant: 'minimal', bg: 'white', spacing: 'compact', textAlign: 'left' }],
@@ -4105,7 +4114,7 @@ registerAction(['upload'], async () => {
 });
 registerAction(['backup'], async ({ a }) => {
   const r = await api('backup', {}, true);
-  downloadBlob(await r.blob(), 'service-cms-backup.zip');
+  downloadBlob(await r.blob(), 'bazaltix-cms-backup.zip');
 });
 
 // Module: recovery
@@ -5664,37 +5673,43 @@ function showPoints() {
   const points = session.checkpoints;
   const d = builderDialog(
     'Снимки страницы',
-    '<p>Снимки доступны до выхода из редактора или перезагрузки. Хранятся последние 8. Возврат можно отменить.</p><form><label>Название<input maxlength="60" placeholder="Например, до смены оформления"></label><button class="primary">Создать снимок</button></form>' +
-      points
-        .map(
-          ({ name }, i) =>
-            '<p><button type="button" data-point="' + i + '">Вернуть · ' + esc(name) + '</button></p>',
-        )
-        .join(''),
+    '<p>Снимки доступны до выхода из редактора или перезагрузки. Хранятся последние 8. Возврат можно отменить.</p><form><label>Название<input maxlength="60" placeholder="Например, до смены оформления"></label><button class="primary">Создать снимок</button></form><div data-points></div>',
   );
+  const input = d.querySelector('input');
+  const list = d.querySelector('[data-points]');
+  function renderPoints() {
+    list.innerHTML = points
+      .map(
+        ({ name }, i) =>
+          '<p><button type="button" data-point="' + i + '">Вернуть · ' + esc(name) + '</button></p>',
+      )
+      .join('');
+  }
+  renderPoints();
   d.querySelector('form').onsubmit = (e) => {
     e.preventDefault();
+    if (session !== editing) return;
     points.unshift({
-      name: d.querySelector('input').value.trim() || new Date().toLocaleTimeString(),
+      name: input.value.trim() || new Date().toLocaleTimeString(),
       data: JSON.stringify(editor),
       index: active,
     });
     points.splice(8);
-    d.close();
-    showPoints();
+    input.value = '';
+    renderPoints();
+    input.focus();
   };
-  d.querySelectorAll('[data-point]').forEach(
-    (btn) =>
-      (btn.onclick = () => {
-        if (session !== editing) return;
-        editor = JSON.parse(points[Number(btn.dataset.point)].data);
-        active = points[Number(btn.dataset.point)].index;
-        tab = 'blocks';
-        d.close();
-        touch();
-        render();
-      }),
-  );
+  list.onclick = (e) => {
+    const button = e.target.closest('[data-point]');
+    if (!button || session !== editing) return;
+    const point = points[Number(button.dataset.point)];
+    editor = JSON.parse(point.data);
+    active = point.index;
+    tab = 'blocks';
+    d.close();
+    touch();
+    render();
+  };
 }
 async function fullView() {
   const d = builderDialog(

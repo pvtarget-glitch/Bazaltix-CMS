@@ -9,13 +9,17 @@ if [[ "$mode" == "--release" ]]; then
   php -r 'if(version_compare(PHP_VERSION,"8.2.0","<") || !in_array("sqlite",PDO::getAvailableDrivers(),true) || !extension_loaded("gd") || !function_exists("imagewebp") || !function_exists("imagecreatefromstring") || !class_exists("DOMDocument") || !class_exists("XMLReader") || !class_exists("ZipArchive") || !function_exists("sodium_crypto_sign_verify_detached") || !function_exists("token_get_all") || !class_exists("finfo")) {fwrite(STDERR,"Release check requires PHP 8.2+, PDO SQLite, GD/WebP, ZIP, DOM, XMLReader, Tokenizer, Sodium and Fileinfo.\n");exit(2);} echo "Required PHP extensions: OK\n";'
   command -v node >/dev/null || { echo 'Node.js required for JS syntax checks (development only).' >&2; exit 2; }
   python3 -c 'import requests; import playwright.sync_api'
-  echo 'Strict release checks: real SQLite, GD, ZIP and browser; no skips.'
+  echo 'Strict release checks: real SQLite, GD, ZIP and browser. Optional PHPMailer is checked separately in CI.'
 elif [[ -n "$mode" && "$mode" != "--browser" ]]; then
   echo 'Usage: tests/run-all.sh [--browser|--release]' >&2; exit 2
 fi
 python3 tools/build-admin.py --check
 python3 tools/release_files.py
 php tests/release_cleanup.php
+php tests/catalog_media.php
+python3 tests/release_gate.py
+python3 tests/storage_recovery.py
+python3 tests/api_errors.py
 if [[ "$mode" == "--release" ]]; then python3 tests/release_build.py; fi
 php tests/inline240.php
 php tests/media250.php

@@ -1,5 +1,16 @@
 <?php
 /** Administrative credentials and a bounded, local operational audit trail. */
+/** The caller owns the exclusive lock. Keep the same inode for waiting writers. */
+function writeAttemptState($lock, array $state): void
+{
+    $payload = j($state);
+    $size = strlen($payload);
+    if (!rewind($lock) || @fwrite($lock, $payload) !== $size ||
+        !fflush($lock) || !ftruncate($lock, $size)) {
+        throw new RuntimeException("Ошибка ограничения попыток.");
+    }
+}
+
 function validateAdminPassword(string $pass): void
 {
     if (strlen($pass) < 12 || strlen($pass) > 72 || str_contains($pass, "\0")) {
@@ -99,6 +110,7 @@ function changeAdminPassword(array $a): void
     umask(0077);
     $lock = fopen(accountAttemptFile("password-change"), "c+");
     if (!$lock || !flock($lock, LOCK_EX)) {
+        if (is_resource($lock)) fclose($lock);
         throw new RuntimeException("Не удалось проверить пароль.");
     }
     try {
@@ -133,10 +145,7 @@ function changeAdminPassword(array $a): void
     } catch (RuntimeException $e) {
         if (!empty($wrong)) {
             $bucket["count"]++;
-            rewind($lock);
-            if (!ftruncate($lock, 0) || fwrite($lock, j($bucket)) === false || !fflush($lock)) {
-                throw new RuntimeException("Ошибка ограничения попыток.");
-            }
+            writeAttemptState($lock, $bucket);
             auditEvent("password-change-failed");
         }
         throw $e;

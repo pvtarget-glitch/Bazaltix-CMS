@@ -103,6 +103,7 @@ async function api(action, payload = {}, raw = false, automatic = false) {
       method: read ? 'GET' : 'POST',
       headers: {
         'X-CSRF-Token': csrf,
+        ...(action === 'state' ? { 'X-Bazaltix-State': 'shared-v1' } : {}),
         ...(multipart ? {} : { 'Content-Type': 'application/json' }),
         ...(grant ? { 'X-Step-Up': grant } : {}),
       },
@@ -130,7 +131,15 @@ async function api(action, payload = {}, raw = false, automatic = false) {
     } catch {}
     throw Object.assign(Error(msg), { status: r.status });
   }
-  return raw ? r : r.json();
+  if (raw) return r;
+  const result = await r.json();
+  if (action === 'state') {
+    for (const row of result.pages) {
+      // Draft edits must never mutate the published copy.
+      if (row.published === '@draft') row.published = clone(row.draft);
+    }
+  }
+  return result;
 }
 
 async function mutate(action, id, data, settingsRev = null) {

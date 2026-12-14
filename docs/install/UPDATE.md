@@ -1,19 +1,21 @@
-# Обновление Bazaltix CMS до 2.14.0
+# Перенос в отдельный каталог для Bazaltix CMS 2.14.1
+
+Для компактной установки 2.14.0 также доступен [переход через админку](UPDATES.md) при наличии подписанного выпуска.
 
 Перед переходом сохраните работу во всех вкладках. После обновления откройте админку заново. Для SMTP установите PHPMailer в новой папке по docs/install/NOTIFICATIONS.md. Утилита переносит данные из storage и uploads, зависимости vendor в перенос не входят.
 
 1. Остановите действующий сайт и фоновые записи. Сделайте закрытую полную копию (код, storage с SQLite и sidecar-файлами, uploads). Она содержит секреты, храните её вне web-root. Для layout 1 доступна дополнительная утилита `tools/offline-backup.py` (docs/install/BACKUP.md).
-2. Распакуйте доверенный релиз 2.14.0 рядом с фактическим установленным сайтом. Не запускайте setup.php при переносе.
-3. Укажите действующую установку в SOURCE. Для RC4 ниже приведён пример. Перед переносом проверьте распакованную сборку командой `php service-cms-v2.14.0/tools/check-integrity.php`. Для переноса нужен Python 3.11+.
+2. Распакуйте доверенный релиз 2.14.1 рядом с фактическим установленным сайтом. Не запускайте setup.php при переносе.
+3. Укажите действующую установку в SOURCE. Для RC4 ниже приведён пример. Перед переносом проверьте распакованную сборку командой `php service-cms-v2.14.1/tools/check-integrity.php`. Для переноса нужен Python 3.8+.
 
 ```bash
 cd ~/Projects
 SOURCE=service-cms-v2.13.6 # замените на фактическую папку установленного сайта
 (test -f "$SOURCE/storage/site.sqlite" || test -f "$SOURCE/storage/local-dev.json") && \
-python3 service-cms-v2.14.0/tools/stage-update.py \
-  "$SOURCE" service-cms-v2.14.0 \
-  service-cms-ready-2140 --offline --verify-data && \
-cd service-cms-ready-2140 && unset SERVICE_CMS_STORAGE
+python3 service-cms-v2.14.1/tools/stage-update.py \
+  "$SOURCE" service-cms-v2.14.1 \
+  service-cms-ready-2141 --offline --verify-data && \
+cd service-cms-ready-2141 && unset SERVICE_CMS_STORAGE
 ```
 
 Если исходник RC3, RC4, 1.0.0, 1.0.1, 1.0.2, 1.0.3, 1.0.4, 1.0.5, 1.0.6, 1.0.7, 1.0.8, 1.0.9, 1.1.0 или 1.2.0 (layout 1), новой миграции нет. Для базы RC3 или более ранней версии выполните на подготовленной копии `php -d memory_limit=512M tools/migrate-storage.php --offline` и дождитесь `verification OK`. Для очень крупного legacy-состояния может потребоваться больший лимит памяти.

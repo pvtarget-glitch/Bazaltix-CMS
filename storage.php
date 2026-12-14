@@ -68,11 +68,30 @@ function storageSchema(PDO $db): void
 function storeSqliteState(PDO $db, array $d, ?array $scope=null): void
 {
     $public = publicProjection($d);
+    storeRevisionHistory($db, $d, $scope);
+    storeTrashRows($db, $d['trash'], $scope);
+    $d['trash'] = [];
+    foreach (['state'=>$d,'public_state'=>$public] as $table=>$payload) {
+        $q = $db->prepare('INSERT INTO '.$table.'(id,payload) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload');
+        $q->execute([j($payload)]);
+    }
+    indexProjection($db,$public);
+}
+
+// History lives in separate tables. Strip it only from the copy stored in state.
+function storeRevisionHistory(PDO $db, array &$d, ?array $scope): void
+{
     foreach (['pages'=>'page_history','globalBlocks'=>'global_history'] as $key=>$table) {
-        $stale = $scope === null ? array_fill_keys($db->query('SELECT owner FROM '.$table)->fetchAll(PDO::FETCH_COLUMN), true) : array_fill_keys($scope[$key] ?? [], true);
+        $selected = $scope === null ? null : array_fill_keys($scope[$key] ?? [], true);
+        $stale = $selected ?? array_fill_keys(
+            $db->query('SELECT owner FROM '.$table)->fetchAll(PDO::FETCH_COLUMN), true
+        );
         $q = $db->prepare('INSERT INTO '.$table.'(owner,payload) VALUES(?,?) ON CONFLICT(owner) DO UPDATE SET payload=excluded.payload WHERE payload<>excluded.payload');
         foreach ($d[$key] as &$row) {
-            if ($scope !== null && !in_array($row['id'], $scope[$key] ?? [], true)) { $row['history']=[]; continue; }
+            if ($selected !== null && !isset($selected[$row['id']])) {
+                $row['history'] = [];
+                continue;
+            }
             if (!empty($row['history'])) {
                 $q->execute([$row['id'],j($row['history'])]);
                 unset($stale[$row['id']]);
@@ -83,24 +102,22 @@ function storeSqliteState(PDO $db, array $d, ?array $scope=null): void
         $delete = $db->prepare('DELETE FROM '.$table.' WHERE owner=?');
         foreach (array_keys($stale) as $owner) $delete->execute([$owner]);
     }
+}
+
+function storeTrashRows(PDO $db, array $trash, ?array $scope): void
+{
     if ($scope === null) {
-    $q = $db->prepare('INSERT INTO trash(position,payload) VALUES(?,?) ON CONFLICT(position) DO UPDATE SET payload=excluded.payload WHERE payload<>excluded.payload');
-    foreach (array_values($d['trash']) as $i=>$row) $q->execute([$i,j($row)]);
-    $q = $db->prepare('DELETE FROM trash WHERE position>=?');
-    $q->execute([count($d['trash'])]);
+        $q = $db->prepare('INSERT INTO trash(position,payload) VALUES(?,?) ON CONFLICT(position) DO UPDATE SET payload=excluded.payload WHERE payload<>excluded.payload');
+        foreach (array_values($trash) as $i=>$row) $q->execute([$i,j($row)]);
+        $q = $db->prepare('DELETE FROM trash WHERE position>=?');
+        $q->execute([count($trash)]);
     } elseif (($scope['trashAction']??'')==='add') {
         $q=$db->prepare('INSERT INTO trash(position,payload) VALUES((SELECT coalesce(max(position),-1)+1 FROM trash),?)');
-        $q->execute([j(end($d['trash']))]);
+        $q->execute([j(end($trash))]);
     } elseif (($scope['trashAction']??'')==='remove') {
         $q=$db->prepare('DELETE FROM trash WHERE position=?');$q->execute([$scope['trashPosition']]);
         if($q->rowCount()!==1)throw new RuntimeException('Корзина изменилась.');
     }
-    $d['trash'] = [];
-    foreach (['state'=>$d,'public_state'=>$public] as $table=>$payload) {
-        $q = $db->prepare('INSERT INTO '.$table.'(id,payload) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload');
-        $q->execute([j($payload)]);
-    }
-    indexProjection($db,$public);
 }
 
 /** Atomic, idempotent migration, protected by the same lock as normal writes. */
@@ -290,7 +307,13 @@ function adminSummary(?array $snapshot = null): array
     try {
         $d=$snapshot ?? readActiveSite();
         if(!validAdminSession($d))throw new RuntimeException('Сессия устарела.');
-        foreach(['pages','globalBlocks'] as $key){foreach($d[$key] as &$r)$r['history']=[];unset($r);}
+        foreach (['pages', 'globalBlocks'] as $key) {
+            foreach ($d[$key] as $index => $row) {
+                if (($row['history'] ?? null) !== []) {
+                    $d[$key][$index]['history'] = [];
+                }
+            }
+        }
         if($db){$d['trash']=[];$q=$db->query('SELECT payload FROM trash ORDER BY position');while(($raw=$q->fetchColumn())!==false)$d['trash'][]=trashSummary(decodeStorage($raw));}
         else $d['trash']=array_map('trashSummary',$d['trash']);
         if($db)$db->commit();
@@ -317,7 +340,7 @@ function assertLegacyBackupBudget(): void
         $bytes=0;
         foreach(['state','page_history','global_history','trash'] as $table)$bytes+=(int)$db->query('SELECT coalesce(sum(length(CAST(payload AS BLOB))),0) FROM '.$table)->fetchColumn();
     }else{$bytes=(int)@filesize(ROOT.'/storage/local-dev.json');}
-    if($bytes>16*1024*1024)throw new RuntimeException('Архив слишком велик для site.json (16 МиБ). Используйте закрытую офлайн-копию: tools/offline-backup.py.');
+    if($bytes>BACKUP_JSON_LIMIT)throw new RuntimeException('Архив слишком велик для site.json (16 МиБ). Используйте закрытую офлайн-копию: tools/offline-backup.py.');
     assertBackupMemory($bytes);
 }
 function assertBackupMemory(int $bytes): void

@@ -22,10 +22,19 @@ with tempfile.TemporaryDirectory() as tmp:
     r=sess.get(base+'/admin?api=state'+('&compact=1' if compact else ''));assert r.ok,r.text;return r.json()
    def api(a,data=None,id='',status=200,extra=None):
     r=sess.post(base+'/admin?compact=1&api='+a,headers=headers,json=extra if extra is not None else {'id':id,'data':data or {}});assert r.status_code==status,(r.status_code,r.text);return r.json()
+   def verify_transport():
+    normal=state(True)
+    packed=sess.get(base+'/admin?api=state&compact=1',headers={'X-Bazaltix-State':'shared-v1'}).json()
+    assert any(p['published']=='@draft' for p in packed['pages'])
+    for row in packed['pages']:
+     if row['published']=='@draft':row['published']=row['draft']
+    assert packed==normal
+   verify_transport()
    old=state();assert old['version']==state(True)['version']==release_version;print('Full and compact API version: OK',flush=True)
    p=old['pages'][0];other=old['pages'][1];rid=p['id'];other_id=other['id'];img=old['media'][0]['path'];draft=p['draft'];draft['blocks'][0]['image']=img
    api('page-save',draft,rid);draft['blocks'][0]['image']='';api('page-save',draft,rid)
    d=other['draft'];d['title']+=' — changed';api('page-save',d,other_id)
+   verify_transport()
    full=state();compact=state(True);assert full['pages'][0]['history'] and full['pages'][1]['history'];assert not any(r['history'] for r in compact['pages']);assert 'mediaUsage' not in compact and not any(k in compact for k in ['auth','twoFactor','authEpoch'])
    assert api('history',extra={'kind':'pages','id':rid})['history']==full['pages'][0]['history'];assert api('history',extra={'kind':'bad','id':rid},status=400)
    assert requests.post(base+'/admin?api=history',json={'kind':'pages','id':rid}).status_code==401

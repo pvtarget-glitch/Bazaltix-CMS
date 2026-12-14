@@ -45,6 +45,16 @@ with tempfile.TemporaryDirectory() as tmp:
   # The ZIP/GD branches run only if the extensions are available.
   if 'zip' in subprocess.check_output(['php','-m'],text=True).splitlines():
    backup=sess.post(base+'/admin?api=backup',headers=headers,json={}); assert backup.ok,backup.text
+   assert 'bazaltix-cms-backup-' in backup.headers['Content-Disposition']
+   assert not list((root/'storage').glob('backup-*'))
+   photo=root/'public'/m['path'].lstrip('/')
+   original=photo.read_bytes()
+   try:
+    with photo.open('wb') as out:out.truncate(5_000_001)
+    failed=sess.post(base+'/admin?api=backup',headers=headers,json={})
+    assert failed.status_code==400 and 'офлайн' in failed.json()['error'],failed.text[:200]
+    assert not list((root/'storage').glob('backup-*'))
+   finally:photo.write_bytes(original)
    before=state(); checked=sess.post(base+'/admin?api=backup-check',headers=headers,files={'backup':('site.zip',backup.content,'application/zip')}); assert checked.ok,checked.text; assert checked.json()['checked']['pages']==len(before['pages']) and state()==before
    badcheck=sess.post(base+'/admin?api=backup-check',headers=headers,files={'backup':('bad.zip',b'invalid','application/zip')}); assert badcheck.status_code==400 and state()==before
    api('catalog-delete',{},entry['id']); assert 'Уточнённая услуга' not in requests.get(base+'/holodilniki').text

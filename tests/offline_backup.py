@@ -20,5 +20,10 @@ with tempfile.TemporaryDirectory() as tmp:
   dest=pathlib.Path(tmp)/'restored';subprocess.run(['python3',str(src/'tools/stage-update.py'),str(snap),str(src),str(dest),'--offline','--verify-data'],check=True)
   with sqlite3.connect(dest/'storage/site.sqlite') as restored:
    assert restored.execute('SELECT count(*) FROM page_history').fetchone()==(20,);assert restored.execute('SELECT payload FROM state').fetchone()==db.execute('SELECT payload FROM state').fetchone()
+  extra=snap/'storage/manifest.json'
+  extra.write_text('{}');call('verify',snap,ok=False);extra.unlink()
   (snap/'core.php').write_text('tampered');call('verify',snap,ok=False)
+  refused=pathlib.Path(tmp)/'refused'
+  result=subprocess.run(['python3',str(src/'tools/stage-update.py'),str(snap),str(src),str(refused),'--offline'],capture_output=True,text=True)
+  assert result.returncode and 'манифест' in result.stderr and not refused.exists(), result
  print('Offline SQLite backup >16 MiB, checksums, no overwrite, staged recovery, tamper rejection: OK (Python SQLite fixture)')

@@ -21,6 +21,14 @@ with tempfile.TemporaryDirectory() as tmp:
     version_response=page.request.get(base+'/admin?compact=1&api=state',headers={'X-CSRF-Token':token})
     assert version_response.ok, f'Version state HTTP {version_response.status}'
     version_state=version_response.json();assert version_state['version']==release_version
+    assert page.evaluate('''async () => {
+      const current = await api('state');
+      const row = current.pages.find(p => p.published && JSON.stringify(p.published) === JSON.stringify(p.draft));
+      if (!row) return false;
+      const title = row.published.title;
+      row.draft.title += ' changed';
+      return row.published.title === title && row.published.blocks !== row.draft.blocks;
+    }''')
     expected_footer='v'+version_state['version']+' · '+version_state['storageMode'].upper()
     assert page.locator('aside .side-bottom small').inner_text()==expected_footer
     print('Browser sidebar version matches API: OK',flush=True)

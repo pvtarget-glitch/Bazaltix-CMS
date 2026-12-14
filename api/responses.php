@@ -6,6 +6,12 @@ function reply(array $v, int $code = 200): never
     echo j($v);
     exit();
 }
+function apiFailure(string $label, Throwable $error, string $message, int $code = 500): never
+{
+    logCmsFailure($label, $error);
+    reply(['error' => $message], $code);
+}
+
 function safeData(array $d, bool $derived = true): array
 {
     unset($d["productUndo"],$d["analyticsEnabled"],$d["staff"], $d["auth"], $d["installToken"], $d["twoFactor"], $d["authEpoch"]);
@@ -19,12 +25,9 @@ function compactApi(): bool
 {
     return ($_GET["compact"] ?? "") === "1";
 }
-function editorState(?array $d = null, ?array $snapshot = null): array
+function editorState(?array $d = null, ?array $snapshot = null, bool $sharePublished = false): array
 {
     $state = compactApi() ? safeData(adminSummary($snapshot), false) : safeData($d ?? readSite());
-    if (compactApi()) {
-        $state["pages"] = array_map("editorRow", $state["pages"]);
-    }
     unset($state["products"]);
     $account = accountInfo($d ?? ($GLOBALS["d"] ?? readActiveSite()));
     if ($account["role"] !== "owner") {
@@ -49,19 +52,32 @@ function editorState(?array $d = null, ?array $snapshot = null): array
                 array_push($fields, "seo", "description");
             }
             $state = array_intersect_key($state, array_flip($keys));
+            $fieldSet = array_flip($fields);
             $state["pages"] =
                 $seo || $menu
-                    ? array_map(function ($row) use ($fields) {
+                    ? array_map(function ($row) use ($fieldSet) {
                         return [
                             "id" => $row["id"],
                             "revision" => pageRevision($row),
                             "updatedBy" => $row["updatedBy"] ?? null,
                             "published" => !empty($row["published"]),
-                            "draft" => array_intersect_key($row["draft"], array_flip($fields)),
+                            "draft" => array_intersect_key($row["draft"], $fieldSet),
                         ];
                     }, $state["pages"])
                     : [];
+            return $state;
         }
+    }
+    if (compactApi()) {
+        // Hash both versions before packing. Only clients advertising support
+        // receive the marker, and only for byte-equivalent page structures.
+        $state["pages"] = array_map(static function (array $row) use ($sharePublished): array {
+            $row = editorRow($row);
+            if ($sharePublished && is_array($row['published']) && $row['draft'] === $row['published']) {
+                $row['published'] = '@draft';
+            }
+            return $row;
+        }, $state["pages"]);
     }
     return $state;
 }

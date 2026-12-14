@@ -1,6 +1,8 @@
 """Build two releases from the same clean sources. No signing material leaves the fixture."""
 from pathlib import Path
 import hashlib
+import posixpath
+import re
 import json
 import shutil
 import subprocess
@@ -43,7 +45,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert runtime['version']==before
         names = set(runtime['files'])
         assert sorted(z.namelist()) == sorted(prefix+n for n in names | {'INTEGRITY.json'})
-        assert {'tools/recover-update.php','tools/stage-update.py','tools/offline-backup.py',
+        assert {'composer-smtp.json','tools/recover-update.php','tools/stage-update.py','tools/offline-backup.py',
                 'tools/check-integrity.php','tools/sign-release.php','LICENSE.md','README.md',
                 'docs/install/UPDATE.md','public/assets/admin.js'} <= names
         for path, digest in runtime['files'].items():
@@ -53,6 +55,17 @@ with tempfile.TemporaryDirectory() as tmp:
             if path != 'README.md':
                 assert manifest['files'][path]==digest
         assert 'docs/install/UPDATE.md' in z.read(prefix+'README.md').decode()
+        assert z.testzip() is None
+        assert {n for n in names if n.startswith('storage/')} == {'storage/.htaccess'}
+        assert not any(n.startswith('vendor/') or n.endswith(('.log','.key','.sqlite','.lock','.env')) for n in names)
+        assert f'## {before} ' in z.read(prefix+'CHANGELOG.md').decode().splitlines()[0]
+        assert (before+'-dev').encode() not in z.read(prefix+'public/assets/admin.js')
+        assert f'bazaltix-cms-v{before}.zip' in z.read(prefix+'docs/install/UPDATES.md').decode()
+        for name in sorted(n for n in names if n.endswith('.md')):
+            for link in re.findall(r'\]\(([^)# ]+)',z.read(prefix+name).decode()):
+                if ':' not in link:
+                    target = posixpath.normpath(posixpath.join(posixpath.dirname(name),link))
+                    assert target in names | {'INTEGRITY.json'}, (name,link)
         z.extractall(work/'unpacked')
     site = work/'unpacked'/prefix
     subprocess.run(['php','tools/check-integrity.php'],cwd=site,check=True)
