@@ -1,10 +1,10 @@
 # Insert into an existing HTTPS VirtualHost. Adjust path and PHP handler.
-DocumentRoot /var/www/service-cms/public
-<Directory /var/www/service-cms>
+DocumentRoot /var/www/bazaltix-cms/public
+<Directory /var/www/bazaltix-cms>
     Require all denied
     AllowOverride None
 </Directory>
-<Directory /var/www/service-cms/public>
+<Directory /var/www/bazaltix-cms/public>
     Require all granted
     AllowOverride All
     Options -Indexes

@@ -10,7 +10,7 @@ if [ "$HOSTING_SERVER" = apache ]; then
     SSLEngine on
     SSLCertificateFile /tmp/site.crt
     SSLCertificateKeyFile /tmp/site.key
-    Include /var/www/service-cms/deploy/apache.conf.example
+    Include /var/www/bazaltix-cms/deploy/apache.conf.example
 </VirtualHost>
 APACHE
     exec apache2-foreground
