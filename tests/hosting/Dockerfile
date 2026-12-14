@@ -14,9 +14,9 @@ RUN set -eux; \
     printf '%s\n' 'memory_limit=128M' 'upload_max_filesize=64M' 'post_max_size=70M' \
         'sendmail_path="/usr/bin/msmtp --host=mailpit --port=1025 --tls=off --auth=off --from=notices@example.test -t"' \
         > "$PHP_INI_DIR/conf.d/zz-hosting.ini"; \
-    printf '%s\n' 'MAILTO=""' '* * * * * www-data cd /var/www/service-cms && /usr/local/bin/php tools/send-notifications.php >> /tmp/notify.log 2>&1' > /etc/cron.d/bazaltix; \
+    printf '%s\n' 'MAILTO=""' '* * * * * www-data cd /var/www/bazaltix-cms && /usr/local/bin/php tools/send-notifications.php >> /tmp/notify.log 2>&1' > /etc/cron.d/bazaltix; \
     chmod 0644 /etc/cron.d/bazaltix
-WORKDIR /var/www/service-cms
+WORKDIR /var/www/bazaltix-cms
 COPY site/ ./
 COPY start.sh /usr/local/bin/start-hosting
 RUN chmod -R a+rX . && chown -R www-data:www-data storage public/uploads && chmod 700 storage

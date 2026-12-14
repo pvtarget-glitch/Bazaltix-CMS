@@ -10,9 +10,12 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 INDEX = ROOT / 'INTEGRITY.json'
 EXTRA = ('.gitignore', '.gitattributes', 'storage/.gitkeep')
+# Installed 2.14.x updaters pin composer.json via deployFixed(). It is not the SMTP installer.
+LEGACY_COMPOSER = 'tools/compat/composer-2.14.fixture'
+LEGACY_SHA256 = '7c7931af8b5e3d4cffcb937dd974922a6ca66e612110e312a0e7908db9d174e2'
 FIXED = {
     'tests/hosting/Dockerfile', 'tests/hosting/start.sh',
-    '.htaccess', 'composer.json', 'composer-smtp.json', 'storage/.htaccess', 'public/.htaccess', 'public/index.php',
+    '.htaccess', LEGACY_COMPOSER, 'composer-smtp.json', 'storage/.htaccess', 'public/.htaccess', 'public/index.php',
     'public/uploads/.htaccess', 'public/uploads/.gitkeep', 'admin-src/order.txt',
     'deploy/notifications.example.json', 'deploy/apache.conf.example', 'deploy/nginx.conf.example',
     'examples/products.csv', 'examples/products.xlsx', 'examples/showcase.py',
@@ -71,6 +74,8 @@ def check_inventory():
 def distribution(manifest):
     """Select installation files from verified source entries only."""
     files = manifest['files']
+    if files.get(LEGACY_COMPOSER) != LEGACY_SHA256:
+        raise ValueError('Changing composer.json breaks in-place updates from 2.14.x')
     required = SITE_TOOLS | {'LICENSE.md', 'CHANGELOG.md', 'SECURITY.md', START,
                              'public/assets/admin.js', 'bootstrap.php', 'setup.php'}
     if not required.issubset(files):
@@ -78,8 +83,10 @@ def distribution(manifest):
     for name in sorted(files):
         if name == START:
             target = 'README.md'
+        elif name == LEGACY_COMPOSER:
+            target = 'composer.json'
         elif (name in SITE_TOOLS or name in ('LICENSE.md', 'CHANGELOG.md', 'SECURITY.md',
-              'composer.json', 'composer-smtp.json', '.htaccess', 'storage/.htaccess') or
+              'composer-smtp.json', '.htaccess', 'storage/.htaccess') or
               ('/' not in name and name.endswith('.php')) or
               name.startswith(('api/', 'domain/', 'public/', 'deploy/', 'docs/install/', 'docs/user/'))):
             target = name

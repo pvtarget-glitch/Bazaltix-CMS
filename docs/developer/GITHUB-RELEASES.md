@@ -27,6 +27,10 @@
 
 [Документация GitHub о ссылках на вложения релизов](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases)
 
+## Совместимость Composer
+
+Для SMTP используйте только [composer-smtp.json](../../composer-smtp.json) по [инструкции](../install/NOTIFICATIONS.md). Сборщик помещает `tools/compat/composer-2.14.fixture` в установочный ZIP под именем `composer.json`. Обновлятор 2.14.x требует совпадения контрольной суммы этого файла с установленной версией. Не используйте копию из архива для установки зависимостей.
+
 ## Сборка в GitHub Actions
 
 Полный репозиторий включает .github/workflows/bazaltix.yml. Изменения вносите в tools/github_ci.py и синхронизируйте файл workflow. Пакеты для хостинга не включают исходники сборщика и тесты. В них README.md формируется из docs/install/START.md. Манифест поставки учитывает только файлы, устанавливаемые на хостинг.

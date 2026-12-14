@@ -45,6 +45,10 @@ with tempfile.TemporaryDirectory() as tmp:
         assert runtime['version']==before
         names = set(runtime['files'])
         assert sorted(z.namelist()) == sorted(prefix+n for n in names | {'INTEGRITY.json'})
+        assert not (src/'composer.json').exists()
+        assert 'composer.json' in names and 'tools/compat/composer-2.14.fixture' not in names
+        smtp = json.loads(z.read(prefix+'composer-smtp.json'))
+        assert smtp['name'] == 'bazaltix/optional-mailer' and smtp['config']['vendor-dir'] == 'vendor/smtp'
         assert {'composer-smtp.json','tools/recover-update.php','tools/stage-update.py','tools/offline-backup.py',
                 'tools/check-integrity.php','tools/sign-release.php','LICENSE.md','README.md',
                 'docs/install/UPDATE.md','public/assets/admin.js'} <= names
@@ -52,7 +56,9 @@ with tempfile.TemporaryDirectory() as tmp:
             assert not path.startswith(('tests/','admin-src/','examples/','.git','docs/archive/',
                                         'docs/developer/','docs/reports/','tools/build-'))
             assert hashlib.sha256(z.read(prefix+path)).hexdigest()==digest
-            if path != 'README.md':
+            if path == 'composer.json':
+                assert digest == manifest['files']['tools/compat/composer-2.14.fixture']
+            elif path != 'README.md':
                 assert manifest['files'][path]==digest
         assert 'docs/install/UPDATE.md' in z.read(prefix+'README.md').decode()
         assert z.testzip() is None

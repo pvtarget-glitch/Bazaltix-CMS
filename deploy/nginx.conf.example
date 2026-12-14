@@ -1,5 +1,5 @@
 # Insert into an existing HTTPS server block; replace paths and PHP socket.
-root /var/www/service-cms/public;
+root /var/www/bazaltix-cms/public;
 index index.php;
 client_max_body_size 70m;
 location ~ /\. { deny all; }
