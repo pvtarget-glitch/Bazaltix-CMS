@@ -4,7 +4,7 @@ index index.php;
 client_max_body_size 70m;
 location ~ /\. { deny all; }
 location / { try_files $uri /index.php?$query_string; }
-location ~ ^/uploads/[a-f0-9]{32}\.(jpg|png|webp)$ {
+location ~ "^/uploads/[a-f0-9]{32}\.(jpg|png|webp)$" {
     add_header X-Content-Type-Options nosniff always;
     try_files $uri =404;
 }

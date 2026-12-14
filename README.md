@@ -53,6 +53,7 @@ php -S 127.0.0.1:8080 -t public router.php
 - **Владельцу сайта** — [первые шаги](docs/user/USER-GUIDE.md), [заявки](docs/user/CRM.md), [поисковые системы и соцсети](docs/user/SEO.md), [резервные копии](docs/install/BACKUP.md).
 - **Разработчику** — [архитектура](docs/developer/ARCHITECTURE.md), [разработка блоков](docs/developer/DEVELOPER.md), [расширения](docs/user/EXTENSIONS.md), [проверки](docs/developer/RELEASE-CHECK.md).
 - **Для выпуска** — [сборка и подпись](docs/developer/GITHUB-RELEASES.md), [результаты тестов](docs/reports/TEST-RESULTS.md), [план развития](docs/developer/ROADMAP.md).
+- **Для локальной проверки** — [запуск Apache или Nginx с HTTPS, cron и Mailpit в Docker](docs/developer/HOSTING-TESTS.md).
 
 ## Обратная связь
 

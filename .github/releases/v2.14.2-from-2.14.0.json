@@ -1,0 +1,12 @@
+{
+    "product": "service-cms",
+    "version": "2.14.2",
+    "from": "2.14.0",
+    "sha256": "2a835161cd9435bdfb4efe117b8b7bc2efed8abbbf5c91907d789c1c30499639",
+    "php": "8.2.0",
+    "layout": 1,
+    "blockApi": 1,
+    "themeApi": 1,
+    "changes": "## 2.14.2 — исправление конфигурации Nginx\n\n- Исправлен синтаксис правила для изображений в deploy\/nginx.conf.example. Если вы использовали старый пример, перенесите исправленное правило в конфигурацию сервера и проверьте её командой nginx -t. Обновление CMS не меняет настройки сервера.\n- В проверку релиза добавлены установка через HTTPS, резервное копирование и доставка уведомлений через cron в Mailpit на Apache и Nginx.\n- Перед переходом с 2.14.0 пользователям SMTP нужно подготовить PHPMailer 7.5+ ветки 7.x по docs\/install\/NOTIFICATIONS.md.",
+    "signature": "kpC7EI9EOfIw29xVhKhyr3dxDs5BcwBgTni79wsbRq93qRJKkhFCBpg7sXce0u7WPmzmHUb+AsyxngpWgRC2AQ=="
+}

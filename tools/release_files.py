@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 INDEX = ROOT / 'INTEGRITY.json'
 EXTRA = ('.gitignore', '.gitattributes', 'storage/.gitkeep')
 FIXED = {
+    'tests/hosting/Dockerfile', 'tests/hosting/start.sh',
     '.htaccess', 'composer.json', 'composer-smtp.json', 'storage/.htaccess', 'public/.htaccess', 'public/index.php',
     'public/uploads/.htaccess', 'public/uploads/.gitkeep', 'admin-src/order.txt',
     'deploy/notifications.example.json', 'deploy/apache.conf.example', 'deploy/nginx.conf.example',
@@ -144,14 +145,15 @@ def main():
                 if path.resolve() != path or not path.is_file():
                     parser.error('Invalid screenshot path')
                 expected.add(name)
-        for version in {'2.14.0', manifest['version']}:
-            for suffix in ('md', 'json'):
-                name = f'.github/releases/v{version}.{suffix}'
-                if name in files:
-                    path = ROOT / name
-                    if path.resolve() != path or not path.is_file():
-                        parser.error('Invalid release metadata path')
-                    expected.add(name)
+        metadata = {f'.github/releases/v{version}.{suffix}'
+                    for version in {'2.14.0', '2.14.1', manifest['version']}
+                    for suffix in ('md', 'json')}
+        metadata.add('.github/releases/v2.14.2-from-2.14.0.json')
+        for name in metadata.intersection(files):
+            path = ROOT / name
+            if path.resolve() != path or not path.is_file():
+                parser.error('Invalid release metadata path')
+            expected.add(name)
         diff = set(filter(None, files)) ^ expected
         if diff:
             parser.error('Git inventory differs: ' + ', '.join(sorted(diff)))

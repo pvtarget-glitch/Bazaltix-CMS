@@ -86,18 +86,42 @@ jobs:
           ref: 48d6cfa7b510f37b09a0bebf8dcf17cdccce0817
           path: previous
           persist-credentials: false
-      - name: Verify upgrade from 2.14.0 and rollback with a disposable signature
+      - uses: actions/checkout@v4
+        if: matrix.php == '8.4' && matrix.browser == 'chromium'
+        with:
+          ref: bc72c593e7427b0f5e06d421b376c18e5ad8c83f
+          path: stable
+          persist-credentials: false
+      - name: Verify upgrade from 2.14.1 and 2.14.0 and rollback with a disposable signature
         if: matrix.php == '8.4' && matrix.browser == 'chromium'
         run: |
           set -eu
+          python3 stable/tools/github_ci.py --candidate "$RUNNER_TEMP/stable"
           python3 previous/tools/github_ci.py --candidate "$RUNNER_TEMP/prior"
           work=$(mktemp -d)
           trap 'rm -rf "$work"' EXIT
           php tools/sign-release.php keygen "$work/test.key" > "$work/bazaltix-release.pub"
-          python3 tools/build-release.py "$work/out" --previous 2.14.0 --secret "$work/test.key" --public "$work/bazaltix-release.pub"
+          python3 tools/build-release.py "$work/out" --previous 2.14.1 2.14.0 --secret "$work/test.key" --public "$work/bazaltix-release.pub"
           cp "$work/bazaltix-release.pub" "$work/out/"
           cmp "$RUNNER_TEMP/fixture/"*.zip "$work/out/"*.zip
+          python3 tests/stable_upgrade.py "$RUNNER_TEMP/stable/"*.zip "$work/out"
           python3 tests/stable_upgrade.py "$RUNNER_TEMP/prior/"*.zip "$work/out"
+  hosting:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [apache82, nginx83, nginx84]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install requests
+      - run: python3 -u tests/hosting.py ${{ matrix.profile }}
   offline:
     runs-on: ubuntu-22.04
     timeout-minutes: 10
@@ -121,7 +145,7 @@ jobs:
           python3 tests/stage_update.py
   candidate:
     if: github.event_name != 'pull_request'
-    needs: [check, offline]
+    needs: [check, offline, hosting]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -135,7 +159,7 @@ jobs:
           path: ${{ runner.temp }}/candidate/
           if-no-files-found: error
   release:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish Bazaltix CMS v2.14.1'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish Bazaltix CMS v2.14.2'
     needs: candidate
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -157,36 +181,45 @@ jobs:
       - name: Verify offline signature and prepare release assets
         run: |
           set -eu
-          cp .github/releases/v2.14.1.json dist/release-channel.json
+          cp .github/releases/v2.14.2-from-2.14.0.json dist/release-channel-from-2.14.0.json
+          cp .github/releases/v2.14.2.json dist/release-channel.json
           echo 'D/nysz8Q8eNIE2fEfN4UNihZmmwDy3Ovr9lhHTch9g0=' > dist/bazaltix-release.pub
           cp tools/sign-release.php dist/
           cd dist
           sha256sum -c SHA256SUMS.txt
-          sha256sum bazaltix-cms-v2.14.1.zip
-          php sign-release.php verify bazaltix-release.pub release-channel.json bazaltix-cms-v2.14.1.zip
-          sha256sum bazaltix-cms-v2.14.1.zip release-channel.json bazaltix-release.pub sign-release.php > SHA256SUMS.txt
+          sha256sum bazaltix-cms-v2.14.2.zip
+          php sign-release.php verify bazaltix-release.pub release-channel.json bazaltix-cms-v2.14.2.zip
+          php sign-release.php verify bazaltix-release.pub release-channel-from-2.14.0.json bazaltix-cms-v2.14.2.zip
+          sha256sum bazaltix-cms-v2.14.2.zip release-channel.json release-channel-from-2.14.0.json bazaltix-release.pub sign-release.php > SHA256SUMS.txt
       - uses: actions/checkout@v4
         with:
           ref: 48d6cfa7b510f37b09a0bebf8dcf17cdccce0817
           path: previous
           persist-credentials: false
-      - name: Test upgrade from compact 2.14.0
+      - uses: actions/checkout@v4
+        with:
+          ref: bc72c593e7427b0f5e06d421b376c18e5ad8c83f
+          path: stable
+          persist-credentials: false
+      - name: Test upgrade from compact 2.14.1 and 2.14.0
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           source "$RUNNER_TEMP/venv/bin/activate"
           pip install playwright
           python -m playwright install --with-deps chromium
+          python3 stable/tools/github_ci.py --candidate "$RUNNER_TEMP/stable"
           python3 previous/tools/github_ci.py --candidate "$RUNNER_TEMP/prior"
+          python tests/stable_upgrade.py "$RUNNER_TEMP/stable/"*.zip dist
           python tests/stable_upgrade.py "$RUNNER_TEMP/prior/"*.zip dist
       - name: Publish signed assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v2.14.1 --target "$GITHUB_SHA" --latest --title 'Bazaltix CMS 2.14.1 Stable' --notes-file .github/releases/v2.14.1.md dist/bazaltix-cms-v2.14.1.zip dist/release-channel.json dist/bazaltix-release.pub dist/sign-release.php dist/SHA256SUMS.txt
+          gh release create v2.14.2 --target "$GITHUB_SHA" --latest --title 'Bazaltix CMS 2.14.2 Stable' --notes-file .github/releases/v2.14.2.md dist/bazaltix-cms-v2.14.2.zip dist/release-channel.json dist/release-channel-from-2.14.0.json dist/bazaltix-release.pub dist/sign-release.php dist/SHA256SUMS.txt
       - name: Verify live GitHub upgrade and rollback
         run: |
           for delay in 5 15 30; do
             sleep "$delay"
-            if "$RUNNER_TEMP/venv/bin/python" tests/stable_upgrade.py "$RUNNER_TEMP/prior/"*.zip dist --live; then exit 0; fi
+            if "$RUNNER_TEMP/venv/bin/python" tests/stable_upgrade.py "$RUNNER_TEMP/stable/"*.zip dist --live && "$RUNNER_TEMP/venv/bin/python" tests/stable_upgrade.py "$RUNNER_TEMP/prior/"*.zip dist --live; then exit 0; fi
           done
           exit 1
