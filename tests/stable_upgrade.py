@@ -20,9 +20,10 @@ parser.add_argument('assets', type=Path)
 parser.add_argument('--live', action='store_true')
 args = parser.parse_args()
 assets = args.assets.resolve()
-feed = json.loads((assets/'release-channel.json').read_bytes())
+source = {'bazaltix-cms-v2.14.0.zip': '2.14.0', 'bazaltix-cms-v2.14.1.zip': '2.14.1'}[args.previous.name]
+channel = assets/('release-channel.json' if source == '2.14.1' else f'release-channel-from-{source}.json')
+feed = json.loads(channel.read_bytes())
 root_dir = Path(__file__).resolve().parents[1]
-source = '2.14.0'
 target = json.loads((root_dir/'INTEGRITY.json').read_bytes())['version']
 prior = json.loads((root_dir/f'.github/releases/v{source}.json').read_bytes())
 assert prior['version'] == source and hashlib.sha256(args.previous.read_bytes()).hexdigest() == prior['sha256']
@@ -38,14 +39,16 @@ with tempfile.TemporaryDirectory() as tmp:
         old.extractall(tmp)
     root = Path(tmp)/f'service-cms-v{source}'
     previous_manifest = (root/'INTEGRITY.json').read_bytes()
+    smtp = root/'composer-smtp.json'
+    previous_smtp = smtp.read_bytes() if smtp.exists() else None
     password = secrets.token_hex(20)
     def cli(*cmd, data=None):
         subprocess.run(['php',*cmd],cwd=root,env=env,input=data,text=True,check=True)
     cli('tools/check-integrity.php')
-    cli('tools/sign-release.php','verify',assets/'bazaltix-release.pub',assets/'release-channel.json',package)
+    cli('tools/sign-release.php','verify',assets/'bazaltix-release.pub',channel,package)
     cli('setup.php',data=password+'\n')
     if not args.live:
-        (root/'storage/release-channel.json').write_bytes((assets/'release-channel.json').read_bytes())
+        (root/'storage/release-channel.json').write_bytes(channel.read_bytes())
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0))
         addr = '127.0.0.1:'+str(sock.getsockname()[1])
@@ -95,7 +98,7 @@ with tempfile.TemporaryDirectory() as tmp:
             confirm('update-rollback')
             assert version()==source and not (root/'storage/update.pending').exists()
             assert (root/'INTEGRITY.json').read_bytes() == previous_manifest
-            assert not (root/'composer-smtp.json').exists()
+            assert (smtp.read_bytes() if smtp.exists() else None) == previous_smtp
             assert page.request.get('http://'+addr+'/').ok
             print(f'Rollback to {source} OK')
             browser.close()

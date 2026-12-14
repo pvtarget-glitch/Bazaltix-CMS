@@ -1,19 +1,19 @@
-# Перенос в отдельный каталог для Bazaltix CMS 2.14.1
+# Перенос в отдельный каталог для Bazaltix CMS 2.14.2
 
-Для компактной установки 2.14.0 также доступен [переход через админку](UPDATES.md) при наличии подписанного выпуска.
+Для компактных установок 2.14.1 и 2.14.0 также доступен [переход через админку](UPDATES.md) при наличии подписанного выпуска.
 
 Перед переходом сохраните работу во всех вкладках. После обновления откройте админку заново. Для SMTP установите PHPMailer в новой папке по docs/install/NOTIFICATIONS.md. Утилита переносит данные из storage и uploads, зависимости vendor в перенос не входят.
 
 1. Остановите действующий сайт и фоновые записи. Сделайте закрытую полную копию (код, storage с SQLite и sidecar-файлами, uploads). Она содержит секреты, храните её вне web-root. Для layout 1 доступна дополнительная утилита `tools/offline-backup.py` (docs/install/BACKUP.md).
-2. Распакуйте доверенный релиз 2.14.1 рядом с фактическим установленным сайтом. Не запускайте setup.php при переносе.
-3. Укажите действующую установку в SOURCE. Для RC4 ниже приведён пример. Перед переносом проверьте распакованную сборку командой `php service-cms-v2.14.1/tools/check-integrity.php`. Для переноса нужен Python 3.8+.
+2. Распакуйте доверенный релиз 2.14.2 рядом с фактическим установленным сайтом. Не запускайте setup.php при переносе.
+3. Укажите действующую установку в SOURCE. Для RC4 ниже приведён пример. Перед переносом проверьте распакованную сборку командой `php service-cms-v2.14.2/tools/check-integrity.php`. Для переноса нужен Python 3.8+.
 
 ```bash
 cd ~/Projects
 SOURCE=service-cms-v2.13.6 # замените на фактическую папку установленного сайта
 (test -f "$SOURCE/storage/site.sqlite" || test -f "$SOURCE/storage/local-dev.json") && \
-python3 service-cms-v2.14.1/tools/stage-update.py \
-  "$SOURCE" service-cms-v2.14.1 \
+python3 service-cms-v2.14.2/tools/stage-update.py \
+  "$SOURCE" service-cms-v2.14.2 \
   service-cms-ready-2141 --offline --verify-data && \
 cd service-cms-ready-2141 && unset SERVICE_CMS_STORAGE
 ```
