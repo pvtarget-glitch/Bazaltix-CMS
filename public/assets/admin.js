@@ -5673,37 +5673,43 @@ function showPoints() {
   const points = session.checkpoints;
   const d = builderDialog(
     'Снимки страницы',
-    '<p>Снимки доступны до выхода из редактора или перезагрузки. Хранятся последние 8. Возврат можно отменить.</p><form><label>Название<input maxlength="60" placeholder="Например, до смены оформления"></label><button class="primary">Создать снимок</button></form>' +
-      points
-        .map(
-          ({ name }, i) =>
-            '<p><button type="button" data-point="' + i + '">Вернуть · ' + esc(name) + '</button></p>',
-        )
-        .join(''),
+    '<p>Снимки доступны до выхода из редактора или перезагрузки. Хранятся последние 8. Возврат можно отменить.</p><form><label>Название<input maxlength="60" placeholder="Например, до смены оформления"></label><button class="primary">Создать снимок</button></form><div data-points></div>',
   );
+  const input = d.querySelector('input');
+  const list = d.querySelector('[data-points]');
+  function renderPoints() {
+    list.innerHTML = points
+      .map(
+        ({ name }, i) =>
+          '<p><button type="button" data-point="' + i + '">Вернуть · ' + esc(name) + '</button></p>',
+      )
+      .join('');
+  }
+  renderPoints();
   d.querySelector('form').onsubmit = (e) => {
     e.preventDefault();
+    if (session !== editing) return;
     points.unshift({
-      name: d.querySelector('input').value.trim() || new Date().toLocaleTimeString(),
+      name: input.value.trim() || new Date().toLocaleTimeString(),
       data: JSON.stringify(editor),
       index: active,
     });
     points.splice(8);
-    d.close();
-    showPoints();
+    input.value = '';
+    renderPoints();
+    input.focus();
   };
-  d.querySelectorAll('[data-point]').forEach(
-    (btn) =>
-      (btn.onclick = () => {
-        if (session !== editing) return;
-        editor = JSON.parse(points[Number(btn.dataset.point)].data);
-        active = points[Number(btn.dataset.point)].index;
-        tab = 'blocks';
-        d.close();
-        touch();
-        render();
-      }),
-  );
+  list.onclick = (e) => {
+    const button = e.target.closest('[data-point]');
+    if (!button || session !== editing) return;
+    const point = points[Number(button.dataset.point)];
+    editor = JSON.parse(point.data);
+    active = point.index;
+    tab = 'blocks';
+    d.close();
+    touch();
+    render();
+  };
 }
 async function fullView() {
   const d = builderDialog(

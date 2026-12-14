@@ -54,6 +54,7 @@ jobs:
       - name: Test installation archive and rollback
         if: matrix.php == '8.4' && matrix.browser == 'chromium'
         run: |
+          python3 tests/builder220.py
           python3 tools/github_ci.py --candidate "$RUNNER_TEMP/fixture"
           python3 tests/updates2120.py --github --package "$RUNNER_TEMP/fixture/"*.zip
       - name: Check authentication, roles and storage
