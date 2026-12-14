@@ -1,0 +1,44 @@
+<?php
+require dirname(__DIR__).'/core.php';
+require_once ROOT.'/restore.php';
+require_once ROOT.'/readiness.php';
+function socialCheck(bool $valid,string $what):void {
+    if (!$valid) throw new RuntimeException($what);
+}
+$d=blankSite();
+$x=&$d['settings'];
+$x['baseUrl']='https://example.test/';
+$x['ogImage']=$d['media'][0]['path'];
+$image=$d['media'][2]['path'];
+$r=&$d['pages'][0];
+$p=$r['draft'];
+$p['shareTitle']='Тест "А" & <пример>';
+$p['shareDescription']='Своё описание';
+$p['shareImage']=$image;
+$r['draft']=$r['published']=cleanPage($p,$d,$p['id']);
+$long=$p;
+$long['shareTitle']=str_repeat('Я',240);
+socialCheck(cleanPage($long,$d,$p['id'])['shareTitle']===$long['shareTitle'],'UTF-8');
+$backup=validateBackup($d);
+socialCheck($backup['pages'][0]['draft']['shareTitle']===$p['shareTitle'] && $backup['pages'][0]['published']['shareImage']===$image,'Restore');
+$x['card']=socialCard($p,$d);
+$tags=socialTags('https://example.test/',$x);
+socialCheck(str_contains($tags,'&quot;А&quot; &amp; &lt;пример&gt;') && str_contains($tags,'https://example.test'.$image),'Escaping');
+unset($p['shareImage'],$p['shareTitle'],$p['shareDescription']);
+$p['description']='';
+$p['blocks']=[cleanBlock(['type'=>'hero','visible'=>false,'text'=>'Скрыто','image'=>$image]),cleanBlock(['type'=>'text','text'=>'Текст'])];
+$x['ogImage']='';
+$x['logo']='';
+$c=socialCard($p,$d);
+socialCheck($c['image']==='' && $c['description']==='Текст','Skip hidden content');
+$x['ogImage']=$d['media'][0]['path'];
+$p['showcase']=['title'=>'Посудомойка','images'=>[$image],'sku'=>'P1','text'=>'Модель','published'=>true,'slug'=>'machine'];
+$x['card']=socialCard($p,$d);
+socialCheck($x['card']['image']===$image,'Product image priority');
+$schema=json_decode(strip_tags(pageSchema($p,$x,'https://example.test/products/machine')),true,512,JSON_THROW_ON_ERROR);
+socialCheck($schema['@graph'][1]['mainEntity']['sku']==='P1','Product schema');
+$d['products']=['enabled'=>true,'items'=>[$p['showcase'],['slug'=>'hidden','published'=>false]],'groups'=>[]];
+unset($d['siteConfig']);
+$links=assistantRoutes($d);
+socialCheck(isset($links['/products/machine']) && !isset($links['/products/hidden']),'Product routes');
+echo "Card backup, escaped metadata, hidden sections, product photo, schema and links OK\n";

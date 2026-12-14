@@ -1,0 +1,29 @@
+{
+  "format": "service-cms.block/1",
+  "id": "x-team",
+  "name": "Команда",
+  "version": "1.0.0",
+  "layout": "team",
+  "minCms": "2.13.2",
+  "title": "Команда",
+  "labels": {
+    "title": "Имя",
+    "text": "Роль"
+  },
+  "items": [
+    {
+      "title": "Мария",
+      "text": "Дизайнер интерьера"
+    },
+    {
+      "title": "Иван",
+      "text": "Мастер по дереву"
+    },
+    {
+      "title": "Дарья",
+      "text": "Руководитель проектов"
+    }
+  ],
+  "linkLabel": "О специалисте",
+  "search": false
+}

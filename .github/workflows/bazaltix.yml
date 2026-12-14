@@ -1,0 +1,64 @@
+name: Bazaltix CMS
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4']
+        browser: [chromium]
+        include:
+          - php: '8.4'
+            browser: firefox
+          - php: '8.4'
+            browser: webkit
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_sqlite, sqlite3, gd, zip, fileinfo, iconv, sodium, dom, xmlreader, tokenizer
+          coverage: none
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install requests playwright
+          python -m playwright install --with-deps ${{ matrix.browser }}
+      - run: |
+          python3 tools/release_files.py --git
+          python3 tools/build-admin.py --check
+          php tools/check-integrity.php
+          git ls-files -z '*.php' | xargs -0 -n1 php -l
+          python3 tests/release_version.py
+          python3 tests/install_web.py
+          python3 tests/guide230.py
+          python3 tests/release_build.py
+        env:
+          TEST_BROWSER: ${{ matrix.browser }}
+  candidate:
+    if: github.event_name != 'pull_request'
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tools/github_ci.py --candidate "$RUNNER_TEMP/candidate"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bazaltix-candidate-${{ github.sha }}
+          path: ${{ runner.temp }}/candidate/
+          if-no-files-found: error

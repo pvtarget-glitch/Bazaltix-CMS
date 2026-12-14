@@ -1,0 +1,6 @@
+{
+  "name": "service-cms/optional-mailer",
+  "description": "Optional SMTP transport for Service CMS",
+  "require": { "php": ">=8.2", "phpmailer/phpmailer": "7.3.0", "ext-openssl": "*" },
+  "config": { "allow-plugins": false, "sort-packages": true }
+}

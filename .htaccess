@@ -1,0 +1,2 @@
+# The domain must point at public/. Deny accidental exposure of this directory.
+Require all denied

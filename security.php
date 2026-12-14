@@ -1,0 +1,49 @@
+<?php
+/** Deployment and session safeguards. Forwarded headers are deliberately not trusted. */
+function isHttps():bool{return isset($_SERVER['HTTPS'])&&in_array(strtolower((string)$_SERVER['HTTPS']),['on','1'],true);}
+function localDevelopment():bool{return PHP_SAPI==='cli-server'&&in_array($_SERVER['REMOTE_ADDR']??'',['127.0.0.1','::1'],true);}
+function securityHeaders():void{
+ header('X-Content-Type-Options: nosniff');header('Referrer-Policy: no-referrer');header('X-Frame-Options: DENY');
+ header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()');
+ header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self'; connect-src 'self'; frame-src 'self' about:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'");
+ if(isHttps())header('Strict-Transport-Security: max-age=31536000');
+}
+function deploymentGuard():void{
+ if(PHP_SAPI==='cli')return;
+ if(realpath($_SERVER['DOCUMENT_ROOT']??'')!==realpath(ROOT.'/public')||is_link(ROOT.'/storage')||is_link(ROOT.'/public/uploads')){http_response_code(503);exit('Bazaltix CMS: настройте document root на public и проверьте каталоги.');}
+ if(!isHttps()&&!localDevelopment()){http_response_code(403);exit('Bazaltix CMS: требуется HTTPS.');}
+}
+function sessionConfig():void{
+ ini_set('session.use_strict_mode','1');ini_set('session.use_only_cookies','1');ini_set('session.use_trans_sid','0');
+ session_name('SERVICECMSADMIN');session_set_cookie_params(['lifetime'=>0,'path'=>'/','secure'=>isHttps(),'httponly'=>true,'samesite'=>'Strict']);
+}
+require_once __DIR__."/users.php";
+function ownerFingerprint(array $d):string{return hash('sha256',(string)($d['auth']??'').(string)($d['authEpoch']??''));}
+function validAdminSession(array $d):bool{
+ return !empty($d['auth'])&&validSessionFingerprint(authFingerprint($d));
+}
+function validSessionFingerprint(string $fingerprint):bool{
+ return $fingerprint!==''&&($_SESSION['ok']??false)===true&&is_string($_SESSION['authFingerprint']??null)&&hash_equals($fingerprint,$_SESSION['authFingerprint'])&&is_int($_SESSION['started']??null)&&registrySessionValid($fingerprint);
+}
+function safeImageDimensions(array $size):bool{return ($size[0]??0)>0&&($size[1]??0)>0&&$size[0]<=8192&&$size[1]<=8192&&$size[0]*$size[1]<=16_000_000;}
+/** Internal links are checked against published routes only; no outbound requests. */
+function contentDiagnostics(array $d):array{
+ $routes=array_fill_keys(array_values(oldRoutes($d)),true);$routes['/legal']=true;$issues=[];$add=function($title,$path,$detail)use(&$issues){if(count($issues)<150)$issues[]=['title'=>$title,'path'=>$path,'detail'=>$detail];};
+ foreach(publicPages($d) as $p){$path=pagePath($p,$d);$visible=0;foreach($p['blocks'] as $b){$b=resolveSharedBlock($b,$d);if(!$b||!$b['visible'])continue;$visible++;$rows=array_merge([$b],$b['items']);foreach($rows as $r){$link=$r['link']??'';if($link&&!isset($routes[$link])&&!redirectTarget($d,$link))$add($p['title'],$path,'Ссылка не ведёт на опубликованную страницу: '.$link);$img=$r['image']??'';if($img&&(!imagePath($img)||!is_file(ROOT.'/public'.$img)))$add($p['title'],$path,'Изображение отсутствует: '.$img);}}if(!$visible)$add($p['title'],$path,'Нет видимых блоков.');}
+ foreach($d['catalog'] as $r){$link=$r['link']??'';if(empty($r['pageId'])&&$link&&!isset($routes[$link])&&!redirectTarget($d,$link))$add($r['title'],'','Ссылка справочника не опубликована: '.$link);$img=$r['image']??'';if($img&&(!imagePath($img)||!is_file(ROOT.'/public'.$img)))$add($r['title'],'','Изображение справочника отсутствует: '.$img);}
+ return $issues;
+}
+
+/** Conservative preflight for GD's native buffers. Not an exact measurement of RSS. */
+function imageMemoryEstimate(array $size,int $fileBytes):int {
+    $ratio=min(1,2400/max($size[0],$size[1]));
+    $dest=max(1,(int)round($size[0]*$ratio))*max(1,(int)round($size[1]*$ratio));
+    return (int)(8*$size[0]*$size[1]+12*$dest+2*$fileBytes+16*1024*1024);
+}
+function assertImageMemory(array $size,int $fileBytes):void {
+    $raw=ini_get('memory_limit');
+    $limit=$raw===false?-1:ini_parse_quantity($raw);
+    if($limit>=0&&imageMemoryEstimate($size,$fileBytes)>max(0,$limit-memory_get_usage(true))) {
+        throw new RuntimeException('Недостаточно памяти PHP для обработки изображения. Уменьшите разрешение или обратитесь к администратору хостинга.');
+    }
+}

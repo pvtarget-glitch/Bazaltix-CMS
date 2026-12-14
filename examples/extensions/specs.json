@@ -1,0 +1,29 @@
+{
+  "format": "service-cms.block/1",
+  "id": "x-specs",
+  "name": "Характеристики",
+  "version": "1.0.0",
+  "layout": "specs",
+  "minCms": "2.13.2",
+  "title": "Характеристики",
+  "labels": {
+    "title": "Параметр",
+    "text": "Значение"
+  },
+  "items": [
+    {
+      "title": "Материал",
+      "text": "Массив ясеня"
+    },
+    {
+      "title": "Размеры",
+      "text": "120 × 60 см"
+    },
+    {
+      "title": "Гарантия",
+      "text": "24 месяца"
+    }
+  ],
+  "linkLabel": "Подробнее",
+  "search": true
+}

@@ -1,0 +1,13 @@
+# Insert into an existing HTTPS VirtualHost. Adjust path and PHP handler.
+DocumentRoot /var/www/service-cms/public
+<Directory /var/www/service-cms>
+    Require all denied
+    AllowOverride None
+</Directory>
+<Directory /var/www/service-cms/public>
+    Require all granted
+    AllowOverride All
+    Options -Indexes
+    DirectoryIndex index.php
+</Directory>
+# Enable mod_rewrite and PHP via the hosting panel or PHP-FPM.

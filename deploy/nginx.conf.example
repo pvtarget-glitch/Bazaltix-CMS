@@ -1,0 +1,41 @@
+# Insert into an existing HTTPS server block; replace paths and PHP socket.
+root /var/www/service-cms/public;
+index index.php;
+client_max_body_size 70m;
+location ~ /\. { deny all; }
+location / { try_files $uri /index.php?$query_string; }
+location ~ ^/uploads/[a-f0-9]{32}\.(jpg|png|webp)$ {
+    add_header X-Content-Type-Options nosniff always;
+    try_files $uri =404;
+}
+location /uploads/ { return 404; }
+location = /index.php {
+    include fastcgi_params;
+    fastcgi_param SCRIPT_FILENAME $document_root/index.php;
+    fastcgi_param HTTPS $https if_not_empty;
+    fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+}
+location ~ \.php(?:/|$) { return 404; }
+
+# OPTIONAL: TLS termination at a trusted reverse proxy. Prefer TLS all the way
+# to the origin (e.g. Full (strict) for Cloudflare) and keep the default above.
+# If HTTP from the proxy is unavoidable, restrict the origin by firewall/ACL
+# to the actual trusted proxy addresses; the proxy MUST overwrite X-Forwarded-Proto.
+# Example only: replace 192.0.2.10 with the actual proxy's peer IP. Do not copy
+# this with an Internet-accessible, untrusted listener or real_ip rewriting.
+# If real_ip is enabled, use the original peer address ($realip_remote_addr)
+# instead of $remote_addr, and restrict trusted real_ip sources.
+# Put the following in http {}, not in the server/location block:
+# geo $remote_addr $cms_trusted_proxy {
+#     default 0;
+#     192.0.2.10/32 1;
+# }
+# map "$https:$cms_trusted_proxy:$http_x_forwarded_proto" $cms_fastcgi_https {
+#     default "";
+#     ~^on: on;
+#     ":1:https" on;
+# }
+# In location = /index.php REPLACE (do not duplicate) the HTTPS param with:
+# fastcgi_param HTTPS $cms_fastcgi_https if_not_empty;
+# Verify direct/spoofed HTTP is rejected, and legitimate proxy HTTPS works.
+# PHP never reads HTTP_X_FORWARDED_PROTO directly.

@@ -1,0 +1,25 @@
+{
+  "format": "service-cms.block/1",
+  "id": "x-quotes",
+  "name": "Отзывы",
+  "version": "1.0.0",
+  "layout": "quotes",
+  "minCms": "2.13.2",
+  "title": "Отзывы",
+  "labels": {
+    "title": "Автор",
+    "text": "Цитата"
+  },
+  "items": [
+    {
+      "title": "Анна",
+      "text": "Подобрали цвет по моему образцу и прислали фото перед доставкой."
+    },
+    {
+      "title": "Денис",
+      "text": "Стол точно подошёл по размерам."
+    }
+  ],
+  "linkLabel": "Подробнее",
+  "search": false
+}
