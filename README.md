@@ -9,7 +9,9 @@
 
 [Вся документация](docs/README.md) · [Первый запуск](#первый-запуск) · [Руководство владельца](docs/user/USER-GUIDE.md) · [Установка на хостинге](docs/install/HOSTING.md) · [Разработка](CONTRIBUTING.md) · [История версий](CHANGELOG.md)
 
-> **2.14.0 RC5** · Техническая версия 2.13.7. Это предварительная сборка для тестового сайта. Стабильный выпуск и постоянный ключ обновлений готовятся отдельно. Для действующего сайта используйте [инструкцию по обновлению](docs/install/UPDATES.md).
+**[Скачать Bazaltix CMS 2.14.0 Stable](https://github.com/pvtarget-glitch/Bazaltix-CMS/releases/download/v2.14.0/bazaltix-cms-v2.14.0.zip)** · [Подпись и контрольные суммы](https://github.com/pvtarget-glitch/Bazaltix-CMS/releases/tag/v2.14.0)
+
+Для действующего сайта используйте [инструкцию по обновлению](docs/install/UPDATES.md). Переход из админки поддерживается для компактной RC5 (2.13.7). Для RC4 и полной копии из Git нужен перенос в соседнюю папку.
 
 ![Редактор страницы с панелью блоков и предпросмотром](https://raw.githubusercontent.com/pvtarget-glitch/Bazaltix-CMS/main/.github/images/editor.jpg)
 
@@ -32,11 +34,9 @@
 
 В установочном ZIP уже есть готовая панель. При переносе с RC4 потребуется [новая папка](docs/install/UPDATE.md). Полная копия из Git содержит также тесты, примеры и исходники редактора.
 
-На компьютере с Git и PHP выполните команды в терминале.
+Для установки скачайте готовый ZIP и распакуйте в отдельную папку. Выполните команды из каталога, содержащего setup.php. Полный репозиторий нужен для разработки.
 
 ```bash
-git clone https://github.com/pvtarget-glitch/Bazaltix-CMS.git
-cd Bazaltix-CMS
 php setup.php --web
 php -S 127.0.0.1:8080 -t public router.php
 ```

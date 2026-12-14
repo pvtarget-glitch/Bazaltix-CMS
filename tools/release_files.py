@@ -144,6 +144,13 @@ def main():
                 if path.resolve() != path or not path.is_file():
                     parser.error('Invalid screenshot path')
                 expected.add(name)
+        for suffix in ('md', 'json'):
+            name = '.github/releases/v2.14.0.' + suffix
+            if name in files:
+                path = ROOT / name
+                if path.resolve() != path or not path.is_file():
+                    parser.error('Invalid release metadata path')
+                expected.add(name)
         diff = set(filter(None, files)) ^ expected
         if diff:
             parser.error('Git inventory differs: ' + ', '.join(sorted(diff)))

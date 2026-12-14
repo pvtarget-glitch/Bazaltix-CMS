@@ -1,0 +1,96 @@
+"""Install v2.14.0 into a disposable compact RC5 site and exercise rollback."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import secrets
+import socket
+import sqlite3
+import subprocess
+import tempfile
+import time
+import zipfile
+
+from playwright.sync_api import sync_playwright
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('previous', type=Path)
+parser.add_argument('assets', type=Path)
+parser.add_argument('--live', action='store_true')
+args = parser.parse_args()
+assets = args.assets.resolve()
+feed = json.loads((assets/'release-channel.json').read_bytes())
+package = assets/'bazaltix-cms-v2.14.0.zip'
+assert (feed['from'],feed['version']) == ('2.13.7','2.14.0')
+assert feed['sha256'] == hashlib.sha256(package.read_bytes()).hexdigest()
+env = dict(os.environ, BAZALTIX_RELEASE_KEY=(assets/'bazaltix-release.pub').read_text().strip(),
+           BAZALTIX_GITHUB_UPDATES='1' if args.live else '0')
+env.pop('SERVICE_CMS_RELEASE_CHANNEL',None)
+env.pop('SERVICE_CMS_STORAGE',None)
+with tempfile.TemporaryDirectory() as tmp:
+    with zipfile.ZipFile(args.previous) as old:
+        old.extractall(tmp)
+    root = Path(tmp)/'service-cms-v2.13.7'
+    password = secrets.token_hex(20)
+    def cli(*cmd, data=None):
+        subprocess.run(['php',*cmd],cwd=root,env=env,input=data,text=True,check=True)
+    cli('tools/check-integrity.php')
+    cli('tools/sign-release.php','verify',assets/'bazaltix-release.pub',assets/'release-channel.json',package)
+    cli('setup.php',data=password+'\n')
+    if not args.live:
+        (root/'storage/release-channel.json').write_bytes((assets/'release-channel.json').read_bytes())
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1',0))
+        addr = '127.0.0.1:'+str(sock.getsockname()[1])
+    server = subprocess.Popen(['php','-d','memory_limit=256M','-S',addr,'-t','public','router.php'],
+                              cwd=root,env=env,stderr=subprocess.DEVNULL)
+    try:
+        with sync_playwright() as pl:
+            browser = pl.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'))
+            page = browser.new_page(viewport={'width':1400,'height':1000})
+            page.set_default_timeout(90000)
+            page.on('dialog',lambda dialog:dialog.accept())
+            page.goto('http://'+addr+'/admin')
+            page.fill('main.login input[name=password]',password)
+            page.click('main.login button.primary')
+            def center():
+                page.click('aside nav [data-view=updates]')
+                page.wait_for_selector('.update-version')
+            def confirm(action):
+                page.click('[data-action='+action+']')
+                page.fill('dialog input[name=password]',password)
+                page.click('dialog button.primary')
+                page.wait_for_selector('#release-center a[href="/admin"]')
+                cli('tools/check-integrity.php')
+            def version():
+                return json.loads((root/'INTEGRITY.json').read_bytes())['version']
+            assert version()=='2.13.7'
+            center()
+            if args.live:
+                assert 'GitHub' in page.inner_text('.update-version')
+            else:
+                page.set_input_files('#release-file',package)
+            page.click('[data-action=update-inspect]')
+            page.wait_for_selector('[data-action=update-install]:enabled')
+            confirm('update-install')
+            assert version()=='2.14.0'
+            with zipfile.ZipFile(package) as z:
+                assert (root/'INTEGRITY.json').read_bytes()==z.read('service-cms-v2.14.0/INTEGRITY.json')
+            event=json.loads((root/'storage/updates/log.json').read_bytes())[0]
+            snapshot=root/'storage/updates'/event['id']
+            assert (snapshot/'site.sqlite').is_file()
+            with sqlite3.connect(snapshot/'site.sqlite') as db:
+                assert db.execute('pragma quick_check').fetchone()==('ok',)
+            assert list((snapshot/'uploads').glob('*.webp'))
+            print('RC5 -> 2.14.0 verified, source:', 'GitHub Releases' if args.live else 'local signed ZIP',flush=True)
+            page.reload()
+            center()
+            confirm('update-rollback')
+            assert version()=='2.13.7' and not (root/'storage/update.pending').exists()
+            assert page.request.get('http://'+addr+'/').ok
+            print('Rollback to RC5 OK')
+            browser.close()
+    finally:
+        server.terminate()
+        server.wait(timeout=10)

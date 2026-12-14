@@ -1,0 +1,12 @@
+{
+    "product": "service-cms",
+    "version": "2.14.0",
+    "from": "2.13.7",
+    "sha256": "e1474e5bed3993309b543da9e8c8aa9f1768066310e3f125271ae7f577e763a8",
+    "php": "8.2.0",
+    "layout": 1,
+    "blockApi": 1,
+    "themeApi": 1,
+    "changes": "## 2.14.0 — Bazaltix CMS Stable\n\n- Первый стабильный выпуск Bazaltix CMS с компактной поставкой для хостинга и лицензией MIT.\n- Визуальный редактор, отраслевые шаблоны, каталог товаров, заявки, медиатека и SEO.\n- Подписанные обновления из GitHub Releases с проверкой SHA-256 и Ed25519, снимком сайта и откатом кода.\n- Из компактной 2.13.7 можно обновиться через админку. С RC4 и полных исходников используйте перенос в отдельный каталог.",
+    "signature": "WuP1Tus\/nhTIEu6d5F3ngKAxPJvj6sHbQBRcN3U27GD52i4ld+OWFK4ZParP2n9M+w8n\/Ptd9ubsFSWDHsvlDg=="
+}

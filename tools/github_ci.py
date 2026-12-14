@@ -75,6 +75,62 @@ jobs:
           name: bazaltix-candidate-${{ github.sha }}
           path: ${{ runner.temp }}/candidate/
           if-no-files-found: error
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish Bazaltix CMS v2.14.0'
+    needs: candidate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: bazaltix-candidate-${{ github.sha }}
+          path: dist
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, sqlite3, gd, zip, fileinfo, iconv, sodium, dom, xmlreader, tokenizer
+          coverage: none
+      - name: Verify offline signature and prepare release assets
+        run: |
+          set -eu
+          cp .github/releases/v2.14.0.json dist/release-channel.json
+          echo 'D/nysz8Q8eNIE2fEfN4UNihZmmwDy3Ovr9lhHTch9g0=' > dist/bazaltix-release.pub
+          cp tools/sign-release.php dist/
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+          sha256sum bazaltix-cms-v2.14.0.zip
+          php sign-release.php verify bazaltix-release.pub release-channel.json bazaltix-cms-v2.14.0.zip
+          sha256sum bazaltix-cms-v2.14.0.zip release-channel.json bazaltix-release.pub sign-release.php > SHA256SUMS.txt
+      - uses: actions/checkout@v4
+        with:
+          ref: cf7541f30843c89e2f0e32ac72b2e74b7ea0130b
+          path: previous
+          persist-credentials: false
+      - name: Test upgrade from compact RC5
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          source "$RUNNER_TEMP/venv/bin/activate"
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          python3 previous/tools/github_ci.py --candidate "$RUNNER_TEMP/rc5"
+          python tests/stable_upgrade.py "$RUNNER_TEMP/rc5/"*.zip dist
+      - name: Publish signed assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v2.14.0 --target "$GITHUB_SHA" --latest --title 'Bazaltix CMS 2.14.0 Stable' --notes-file .github/releases/v2.14.0.md dist/bazaltix-cms-v2.14.0.zip dist/release-channel.json dist/bazaltix-release.pub dist/sign-release.php dist/SHA256SUMS.txt
+      - name: Verify live GitHub upgrade and rollback
+        run: |
+          for delay in 5 15 30; do
+            sleep "$delay"
+            if "$RUNNER_TEMP/venv/bin/python" tests/stable_upgrade.py "$RUNNER_TEMP/rc5/"*.zip dist --live; then exit 0; fi
+          done
+          exit 1
 """
 
 
