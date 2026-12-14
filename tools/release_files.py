@@ -17,7 +17,16 @@ FIXED = {
     'examples/products.csv', 'examples/products.xlsx', 'examples/showcase.py',
     *(f'public/uploads/{i:032x}.webp' for i in range(1, 21)),
 }
+SITE_TOOLS = {
+    'tools/admin-lock.php', 'tools/check-integrity.php', 'tools/check-package.php',
+    'tools/migrate-storage.php', 'tools/offline-backup.py', 'tools/purge-requests.php',
+    'tools/recover-update.php', 'tools/send-notifications.php', 'tools/sign-release.php',
+    'tools/stage-update.py',
+}
+START = 'docs/install/START.md'
 TYPES = {
+    **{folder: {'.md'} for folder in ('docs', 'docs/user', 'docs/install', 'docs/developer',
+                                      'docs/reports', 'docs/archive')},
     '.': {'.php', '.md'}, 'admin-src': {'.js'}, 'api': {'.php'}, 'domain': {'.php'},
     'tools': {'.py', '.php'}, 'tests': {'.py', '.php', '.js', '.sh'},
     'examples/extensions': {'.json'}, 'examples/themes': {'.json'}, 'public/assets': {'.js', '.css'},
@@ -58,25 +67,48 @@ def check_inventory():
     return expected
 
 
+def distribution(manifest):
+    """Select installation files from verified source entries only."""
+    files = manifest['files']
+    required = SITE_TOOLS | {'LICENSE.md', 'CHANGELOG.md', 'SECURITY.md', START,
+                             'public/assets/admin.js', 'bootstrap.php', 'setup.php'}
+    if not required.issubset(files):
+        raise ValueError(f'Missing distribution files: {sorted(required - files.keys())}')
+    for name in sorted(files):
+        if name == START:
+            target = 'README.md'
+        elif (name in SITE_TOOLS or name in ('LICENSE.md', 'CHANGELOG.md', 'SECURITY.md',
+              'composer.json', '.htaccess', 'storage/.htaccess') or
+              ('/' not in name and name.endswith('.php')) or
+              name.startswith(('api/', 'domain/', 'public/', 'deploy/', 'docs/install/', 'docs/user/'))):
+            target = name
+        else:
+            continue
+        data = read_file(name)
+        if hashlib.sha256(data).hexdigest() != files[name]:
+            raise ValueError(f'File changed during build: {name}')
+        if name == START:
+            data = data.replace(b'](../../LICENSE.md)', b'](LICENSE.md)').replace(b'](../', b'](docs/')
+        yield target, data
+
+
 def write_archive(output, manifest):
     prefix = 'service-cms-v' + manifest['version'] + '/'
+    package = {'version': manifest['version'], 'files': {}}
     with zipfile.ZipFile(output, 'x') as archive:
         def add(name, data):
             info = zipfile.ZipInfo(prefix + name, (1980, 1, 1, 0, 0, 0))
             info.create_system = 3
             info.external_attr = 0o100644 << 16
             archive.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
-        for name, digest in sorted(manifest['files'].items()):
-            data = read_file(name)
-            if hashlib.sha256(data).hexdigest() != digest:
-                raise ValueError(f'File changed during build: {name}')
+        for name, data in distribution(manifest):
+            if name in package['files']:
+                raise ValueError(f'Duplicate path: {name}')
             add(name, data)
-        data = INDEX.read_bytes()
-        if json.loads(data) != manifest:
+            package['files'][name] = hashlib.sha256(data).hexdigest()
+        if json.loads(INDEX.read_bytes()) != manifest:
             raise ValueError('Manifest changed during build')
-        add('INTEGRITY.json', data)
-        for name in EXTRA:
-            add(name, read_file(name))
+        add('INTEGRITY.json', (json.dumps(package, indent=2, sort_keys=True)+'\n').encode())
 
 
 def main():

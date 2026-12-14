@@ -37,9 +37,15 @@ write_archive(archive, manifest)
 sign=['php',str(root/'tools/sign-release.php')]
 with tempfile.TemporaryDirectory() as work:
     channel=Path(work)/'input.json'
-    for i,src in enumerate(args.previous):
+    primary = True
+    for src in args.previous:
         channel.write_bytes(subprocess.check_output(['php',root/'tools/release-channel.php',archive,src]))
-        signed=out/('release-channel.json' if i==0 else f'release-channel-from-{src}.json')
+        # Older updaters require the entire historical source inventory.
+        if number(src) < (2,13,7):
+            signed = out/f'migration-from-{src}.json'
+        else:
+            signed = out/('release-channel.json' if primary else f'release-channel-from-{src}.json')
+            primary = False
         signed.write_bytes(subprocess.check_output([*sign,'sign',args.secret,channel,archive]))
         subprocess.run([*sign,'verify',args.public,signed,archive],check=True)
 files=sorted(out.iterdir())

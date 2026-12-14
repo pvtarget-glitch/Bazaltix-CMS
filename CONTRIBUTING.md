@@ -1,6 +1,6 @@
 # Разработка Bazaltix CMS
 
-Для создания расширений без пересборки панели см. DEVELOPER.md и examples/extensions.
+Для создания расширений без пересборки панели см. docs/developer/DEVELOPER.md и examples/extensions.
 
 Используйте чистую локальную копию и вымышленные данные. Требования к PHP перечислены в README.md. Для расширенных проверок нужны Python, requests, Playwright, Chromium и Node.js.
 

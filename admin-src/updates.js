@@ -43,7 +43,7 @@ async function loadUpdates() {
             ? '</small><small class="update-ok">Подпись Ed25519 подтверждена'
             : '</small><small class="update-warn">Проверяется только SHA-256. Ключ подписи не настроен.') +
           '</small></details>'
-        : '<p>Для проверки нужен доверенный список релизов. Администратор хостинга может положить файл release-channel.json в закрытую папку storage или указать HTTPS-адрес канала. Инструкция в UPDATES.md.</p>') +
+        : '<p>Для проверки нужен доверенный список релизов. Администратор хостинга может положить файл release-channel.json в закрытую папку storage или указать HTTPS-адрес канала. Инструкция в docs/install/UPDATES.md.</p>') +
       '</section><div class="update-grid"><section class="panel"><h2>Готовность хостинга</h2>' +
       s.checks
         .map(
@@ -110,7 +110,7 @@ async function loadUpdates() {
         )
         .join('') || '<p>Обновлений из админки ещё не было.</p>') +
       '</section>' +
-      '<details class="panel packages"><summary>Перенос на другой хостинг</summary><ol><li>Остановите изменения на старом сайте и фоновые задачи. Сделайте закрытую копию по BACKUP.md.</li><li>Перенесите код, хранилище storage и public/uploads. Для смены версии используйте инструкцию UPDATE.md.</li><li>Укажите public как корень сайта и включите HTTPS. Проверьте раздел «Диагностика».</li><li>Проверьте адрес сайта, вход, фотографии, формы и почту на новом сервере до переключения домена.</li></ol></details>';
+      '<details class="panel packages"><summary>Перенос на другой хостинг</summary><ol><li>Остановите изменения на старом сайте и фоновые задачи. Сделайте закрытую копию по docs/install/BACKUP.md.</li><li>Перенесите код, хранилище storage и public/uploads. Для смены версии используйте инструкцию docs/install/UPDATE.md.</li><li>Укажите public как корень сайта и включите HTTPS. Проверьте раздел «Диагностика».</li><li>Проверьте адрес сайта, вход, фотографии, формы и почту на новом сервере до переключения домена.</li></ol></details>';
     const input = box.querySelector('#release-file');
     if (input)
       input.onchange = () => {

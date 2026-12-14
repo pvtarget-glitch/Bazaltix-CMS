@@ -55,6 +55,11 @@ jobs:
           python3 tests/release_build.py
         env:
           TEST_BROWSER: ${{ matrix.browser }}
+      - name: Test installation archive and rollback
+        if: matrix.php == '8.4' && matrix.browser == 'chromium'
+        run: |
+          python3 tools/github_ci.py --candidate "$RUNNER_TEMP/fixture"
+          python3 tests/updates2120.py --github --package "$RUNNER_TEMP/fixture/"*.zip
   candidate:
     if: github.event_name != 'pull_request'
     needs: check

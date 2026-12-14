@@ -7,9 +7,9 @@
 
 **Визуальная CMS на PHP и SQLite для сайтов услуг, компаний и товарных витрин.** Соберите страницу из блоков, посмотрите результат на разных экранах, сохраните черновик и опубликуйте его, когда всё готово.
 
-[Первый запуск](#первый-запуск) · [Руководство владельца](USER-GUIDE.md) · [Установка на хостинге](HOSTING.md) · [Разработка](CONTRIBUTING.md) · [История версий](CHANGELOG.md)
+[Вся документация](docs/README.md) · [Первый запуск](#первый-запуск) · [Руководство владельца](docs/user/USER-GUIDE.md) · [Установка на хостинге](docs/install/HOSTING.md) · [Разработка](CONTRIBUTING.md) · [История версий](CHANGELOG.md)
 
-> **2.14.0 RC4** · Техническая версия 2.13.6. Это предварительная сборка для тестового сайта. Стабильный выпуск и постоянный ключ обновлений готовятся отдельно. Для действующего сайта используйте [инструкцию по обновлению](UPDATES.md).
+> **2.14.0 RC5** · Техническая версия 2.13.7. Это предварительная сборка для тестового сайта. Стабильный выпуск и постоянный ключ обновлений готовятся отдельно. Для действующего сайта используйте [инструкцию по обновлению](docs/install/UPDATES.md).
 
 ![Редактор страницы с панелью блоков и предпросмотром](https://raw.githubusercontent.com/pvtarget-glitch/Bazaltix-CMS/main/.github/images/editor.jpg)
 
@@ -28,7 +28,9 @@
 
 ## Первый запуск
 
-Нужны PHP 8.2+ с PDO SQLite, GD с WebP, ZipArchive, Fileinfo, Session и Iconv. Для XLSX нужны DOM и XMLReader, для подписанных обновлений — Sodium и Tokenizer. Рекомендуемый лимит памяти PHP — 256 МиБ. Подробнее в [отчёте о производительности](PERFORMANCE-RC3.md).
+Нужны PHP 8.2+ с PDO SQLite, GD с WebP, ZipArchive, Fileinfo, Session и Iconv. Для XLSX нужны DOM и XMLReader, для подписанных обновлений — Sodium и Tokenizer. Рекомендуемый лимит памяти PHP — 256 МиБ. Подробнее в [отчёте о производительности](docs/reports/PERFORMANCE-RC3.md).
+
+В установочном ZIP уже есть готовая панель. При переносе с RC4 потребуется [новая папка](docs/install/UPDATE.md). Полная копия из Git содержит также тесты, примеры и исходники редактора.
 
 На компьютере с Git и PHP выполните команды в терминале.
 
@@ -48,9 +50,9 @@ php -S 127.0.0.1:8080 -t public router.php
 
 ## Документация
 
-- **Владельцу сайта** — [первые шаги](USER-GUIDE.md), [заявки](CRM.md), [поисковые системы и соцсети](SEO.md), [резервные копии](BACKUP.md).
-- **Разработчику** — [архитектура](ARCHITECTURE.md), [разработка блоков](DEVELOPER.md), [расширения](EXTENSIONS.md), [проверки](RELEASE-CHECK.md).
-- **Для выпуска** — [сборка и подпись](GITHUB-RELEASES.md), [результаты тестов](TEST-RESULTS.md), [план развития](ROADMAP.md).
+- **Владельцу сайта** — [первые шаги](docs/user/USER-GUIDE.md), [заявки](docs/user/CRM.md), [поисковые системы и соцсети](docs/user/SEO.md), [резервные копии](docs/install/BACKUP.md).
+- **Разработчику** — [архитектура](docs/developer/ARCHITECTURE.md), [разработка блоков](docs/developer/DEVELOPER.md), [расширения](docs/user/EXTENSIONS.md), [проверки](docs/developer/RELEASE-CHECK.md).
+- **Для выпуска** — [сборка и подпись](docs/developer/GITHUB-RELEASES.md), [результаты тестов](docs/reports/TEST-RESULTS.md), [план развития](docs/developer/ROADMAP.md).
 
 ## Обратная связь
 
@@ -58,4 +60,4 @@ php -S 127.0.0.1:8080 -t public router.php
 
 ## Лицензия
 
-[MIT](LICENSE.md) · © 2026 pvtarget-glitch. [Состав поставки и внешние зависимости](OPEN-SOURCE.md).
+[MIT](LICENSE.md) · © 2026 pvtarget-glitch. [Состав поставки и внешние зависимости](docs/developer/OPEN-SOURCE.md).

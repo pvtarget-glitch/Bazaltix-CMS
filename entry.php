@@ -206,7 +206,7 @@ if ($isAdmin) {
         if (!$d["auth"] && !$d["installToken"] && !fileInstallCode()) {
             echo '<h2>Подготовьте вход владельца</h2><p>Для первого запуска нужен одноразовый код. Если сайт настраивает специалист, запросите код у него.</p>
                 <p>Если у вас есть терминал, выполните в папке CMS <code>php setup.php --web</code>. Сохраните выданный код и обновите эту страницу.</p>
-                <details><summary>Установка через файловый менеджер</summary><p>Создайте файл <code>storage/install-code.txt</code> за пределами папки public. Запишите в него одну строку из 32–64 случайных символов 0–9 и a–f. Обновите страницу. Подробности в USER-GUIDE.md.</p></details>
+                <details><summary>Установка через файловый менеджер</summary><p>Создайте файл <code>storage/install-code.txt</code> за пределами папки public. Запишите в него одну строку из 32–64 случайных символов 0–9 и a–f. Обновите страницу. Подробности в docs/user/USER-GUIDE.md.</p></details>
                 <a class="auth-back" href="/admin">Проверить готовность</a>';
         } else {
             echo '<form method="post"><input type="hidden" name="csrf" value="' .

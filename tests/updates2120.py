@@ -17,7 +17,12 @@ with tempfile.TemporaryDirectory() as tmp:
     key=subprocess.check_output([*sign,'keygen',secret]).decode().strip()
     public.write_text(key)
     env['BAZALTIX_RELEASE_KEY']=key
-    shutil.copytree(src,root,ignore=shutil.ignore_patterns('*.sqlite*','local-dev.json','*.lock','__pycache__'))
+    if '--package' in sys.argv:
+        with zipfile.ZipFile(sys.argv[sys.argv.index('--package')+1]) as archive:
+            archive.extractall(tmp)
+        [root] = pathlib.Path(tmp).glob('service-cms-v*')
+    else:
+        shutil.copytree(src,root,ignore=shutil.ignore_patterns('.git','*.sqlite*','local-dev.json','*.lock','__pycache__'))
     if github:
         from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
         from threading import Thread
@@ -97,7 +102,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     manifest['files'][file]=hashlib.sha256(data).hexdigest()
                     z.writestr(prefix+file,data)
                 z.writestr(prefix+'INTEGRITY.json',json.dumps(manifest))
-            feed=json.loads(subprocess.check_output(['php','tools/release-channel.php',package,version],cwd=root))
+            feed=json.loads(subprocess.check_output(['php',src/'tools/release-channel.php',package,version],cwd=root))
             config=root/'storage/release-channel.json'
             config.write_text(json.dumps(feed))
             assert status()['error'] and not status()['ready']
@@ -140,7 +145,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert (saved/'code/bootstrap.php').read_bytes()==(src/'bootstrap.php').read_bytes()
                 assert list((saved/'uploads').glob('*.webp'))
             with sync_playwright() as pl:
-                browser=pl.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or shutil.which('chromium'),headless=True,args=['--no-sandbox','--no-proxy-server'])
+                browser=pl.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or (None if os.environ.get('CI') else shutil.which('chromium')),headless=True,args=['--no-sandbox','--no-proxy-server'])
                 page=browser.new_page(viewport={'width':1400,'height':1000})
                 page.set_default_timeout(16000)
                 page.on('dialog',lambda dialog:dialog.accept())

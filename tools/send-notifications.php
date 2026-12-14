@@ -6,4 +6,4 @@ try{
     if(($argv[1]??'')==='--test')enqueueNotice('test');
     elseif(count($argv)>1)throw new RuntimeException('Использование: php tools/send-notifications.php [--test]');
     $result=dispatchNotices();echo j($result).PHP_EOL;exit($result['failed']?1:0);
-}catch(Throwable $e){fwrite(STDERR,"Уведомления: ошибка конфигурации или очереди. Проверьте NOTIFICATIONS.md.\n");exit(1);}
+}catch(Throwable $e){fwrite(STDERR,"Уведомления: ошибка конфигурации или очереди. Проверьте docs/install/NOTIFICATIONS.md.\n");exit(1);}
