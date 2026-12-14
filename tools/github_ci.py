@@ -106,6 +106,22 @@ jobs:
           cp "$work/bazaltix-release.pub" "$work/out/"
           cmp "$RUNNER_TEMP/fixture/"*.zip "$work/out/"*.zip
           python3 tests/stable_upgrade.py "$RUNNER_TEMP/prior/"*.zip "$work/out"
+  hosting:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [apache82, nginx83, nginx84]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install requests
+      - run: python3 -u tests/hosting.py ${{ matrix.profile }}
   offline:
     runs-on: ubuntu-22.04
     timeout-minutes: 10
@@ -129,7 +145,7 @@ jobs:
           python3 tests/stage_update.py
   candidate:
     if: github.event_name != 'pull_request'
-    needs: [check, offline]
+    needs: [check, offline, hosting]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 INDEX = ROOT / 'INTEGRITY.json'
 EXTRA = ('.gitignore', '.gitattributes', 'storage/.gitkeep')
 FIXED = {
+    'tests/hosting/Dockerfile', 'tests/hosting/start.sh',
     '.htaccess', 'composer.json', 'composer-smtp.json', 'storage/.htaccess', 'public/.htaccess', 'public/index.php',
     'public/uploads/.htaccess', 'public/uploads/.gitkeep', 'admin-src/order.txt',
     'deploy/notifications.example.json', 'deploy/apache.conf.example', 'deploy/nginx.conf.example',
