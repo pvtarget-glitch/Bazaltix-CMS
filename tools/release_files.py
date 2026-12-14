@@ -153,9 +153,10 @@ def main():
                     parser.error('Invalid screenshot path')
                 expected.add(name)
         metadata = {f'.github/releases/v{version}.{suffix}'
-                    for version in {'2.14.0', '2.14.1', manifest['version']}
+                    for version in {'2.14.0', '2.14.1', '2.14.2', manifest['version']}
                     for suffix in ('md', 'json')}
         metadata.add('.github/releases/v2.14.2-from-2.14.0.json')
+        metadata.update(f'.github/releases/v2.14.3-from-{src}.json' for src in ('2.14.0', '2.14.1'))
         for name in metadata.intersection(files):
             path = ROOT / name
             if path.resolve() != path or not path.is_file():

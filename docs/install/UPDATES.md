@@ -1,14 +1,22 @@
-# Обновление до Bazaltix CMS 2.14.2
+# Обновление до Bazaltix CMS 2.14.3
 
-Проверьте наличие версии 2.14.2 в [GitHub Releases](https://github.com/pvtarget-glitch/Bazaltix-CMS/releases). Для установки нужен файл `bazaltix-cms-v2.14.2.zip` из Assets. Архивы Source code содержат полный репозиторий.
+Проверьте наличие версии 2.14.3 в [GitHub Releases](https://github.com/pvtarget-glitch/Bazaltix-CMS/releases). Для установки нужен файл `bazaltix-cms-v2.14.3.zip` из Assets. Архивы Source code содержат полный репозиторий.
 
-- Для компактных версий 2.14.1 и 2.14.0 используйте подписанный канал из выпуска. Проверьте переход на копии сайта и заранее сделайте полную резервную копию.
+- Для компактных версий 2.14.2, 2.14.1 и 2.14.0 используйте подписанный канал из выпуска. Проверьте переход на копии сайта и заранее сделайте полную резервную копию.
 - Для более ранних версий, изменённого ядра и полной копии Git выполните [перенос в отдельный каталог](UPDATE.md). Не запускайте первичную установку поверх сайта.
 - Если включён SMTP, заранее подготовьте [PHPMailer 7.5+ ветки 7.x](NOTIFICATIONS.md) в `vendor/smtp/`. Обновление не устанавливает библиотеку. После перехода проверьте доставку тестового уведомления. При откате на 2.14.0 прежний код снова использует старый загрузчик SMTP.
 
 Если вы использовали старый пример Nginx, перенесите кавычки вокруг регулярного выражения для /uploads/ из `deploy/nginx.conf.example` в конфигурацию сервера. Выполните `nginx -t` и только после успешной проверки перечитайте конфигурацию. CMS не меняет системные настройки веб-сервера.
 
-Для ручного перехода с 2.14.0 скачайте `release-channel-from-2.14.0.json` и переименуйте его в `release-channel.json`. Для 2.14.1 используйте основной `release-channel.json`. При подключении GitHub CMS выбирает файл автоматически.
+При подключении GitHub CMS выбирает файл автоматически. Для ручного перехода скачайте файл из выпуска 2.14.3 по версии установленного сайта.
+
+| Установленная версия | Файл подписи |
+|---|---|
+| 2.14.2 | `release-channel.json` |
+| 2.14.1 | `release-channel-from-2.14.1.json` |
+| 2.14.0 | `release-channel-from-2.14.0.json` |
+
+Перед проверкой и локальной установкой сохраните выбранный файл под именем `release-channel.json`. Не меняйте его содержимое.
 
 ## Подключение GitHub Releases
 
@@ -23,7 +31,7 @@
 
 Скачайте release-channel.json и bazaltix-release.pub на странице выпуска. Используйте утилиту из ранее проверенной поставки. Ключ в комплекте сам по себе не подтверждает происхождение архива.
 
-    php /trusted/tools/sign-release.php verify bazaltix-release.pub release-channel.json bazaltix-cms-v2.14.2.zip
+    php /trusted/tools/sign-release.php verify bazaltix-release.pub release-channel.json bazaltix-cms-v2.14.3.zip
 
 При успехе утилита напечатает Ed25519 + SHA-256 OK.
 
@@ -46,7 +54,7 @@
 
 Для каждой новой версии сначала сформируйте JSON командой release-channel.php, затем подпишите его. В примере release.zip — оригинальный ZIP с внутренним каталогом правильной версии. Входной и выходной JSON должны быть разными файлами.
 
-    php tools/release-channel.php release.zip 2.14.1 > input.json
+    php tools/release-channel.php release.zip 2.14.2 > input.json
     php tools/sign-release.php sign /private/release.key input.json release.zip > release-channel.json
     php tools/sign-release.php verify /private/release.pub release-channel.json release.zip
 
@@ -56,7 +64,7 @@
 
 Вместо локального файла можно задать SERVICE_CMS_RELEASE_CHANNEL с прямым HTTPS-адресом JSON без перенаправлений в окружении PHP. Общего сервера релизов нет. Команда для выпуска своего файла из проверенного архива
 
-    php tools/release-channel.php bazaltix-cms-v2.14.2.zip 2.14.1 > release-channel.json
+    php tools/release-channel.php bazaltix-cms-v2.14.3.zip 2.14.2 > release-channel.json
 
 Поддерживаются только совместимые сборки SQLite layout 1 без изменения структуры базы и защищённых файлов загрузчика. Если файлы ядра менялись вручную или проверка не пройдена, используйте отдельную установку по docs/install/UPDATE.md. Перед заменой сохраняется снимок в storage/updates, включая предыдущий код, базу, загруженные фото и настройки. Это конфиденциальные данные. Следите за местом, снимки автоматически не удаляются. Сохраните снимок для возможного отката.
 

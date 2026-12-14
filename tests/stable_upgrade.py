@@ -20,8 +20,8 @@ parser.add_argument('assets', type=Path)
 parser.add_argument('--live', action='store_true')
 args = parser.parse_args()
 assets = args.assets.resolve()
-source = {'bazaltix-cms-v2.14.0.zip': '2.14.0', 'bazaltix-cms-v2.14.1.zip': '2.14.1'}[args.previous.name]
-channel = assets/('release-channel.json' if source == '2.14.1' else f'release-channel-from-{source}.json')
+source = {f'bazaltix-cms-v{v}.zip': v for v in ('2.14.0', '2.14.1', '2.14.2')}[args.previous.name]
+channel = assets/('release-channel.json' if source == '2.14.2' else f'release-channel-from-{source}.json')
 feed = json.loads(channel.read_bytes())
 root_dir = Path(__file__).resolve().parents[1]
 target = json.loads((root_dir/'INTEGRITY.json').read_bytes())['version']
@@ -47,6 +47,10 @@ with tempfile.TemporaryDirectory() as tmp:
     cli('tools/check-integrity.php')
     cli('tools/sign-release.php','verify',assets/'bazaltix-release.pub',channel,package)
     cli('setup.php',data=password+'\n')
+    # Capture site.json with the installed version before replacing any code.
+    backup = subprocess.check_output(['php','-r','require "core.php"; require "api/responses.php"; echo j(safeData(readSite(), false));'],
+                                     cwd=root,env=env,text=True)
+    assert json.loads(backup)['version'] == source
     if not args.live:
         (root/'storage/release-channel.json').write_bytes(channel.read_bytes())
     with socket.socket() as sock:
@@ -84,6 +88,11 @@ with tempfile.TemporaryDirectory() as tmp:
             page.wait_for_selector('[data-action=update-install]:enabled')
             confirm('update-install')
             assert version()==target
+            cli('-r', 'require "core.php"; require "restore.php";'
+                '$old=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR);'
+                '$next=validateBackup($old);'
+                'if($next["version"]!==VERSION || array_column($old["pages"],"id")!==array_column($next["pages"],"id")) exit(1);',
+                data=backup)
             with zipfile.ZipFile(package) as z:
                 assert (root/'INTEGRITY.json').read_bytes()==z.read(f'service-cms-v{target}/INTEGRITY.json')
             event=json.loads((root/'storage/updates/log.json').read_bytes())[0]
