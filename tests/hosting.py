@@ -64,16 +64,17 @@ def client(cert):
 
 
 def ready(url, cert):
+    deadline = time.monotonic() + 35
     with client(cert) as session:
-        for _ in range(60):
+        while time.monotonic() < deadline:
             try:
                 response = session.get(url, timeout=3, allow_redirects=False)
                 if response.status_code == 200:
                     return
-            except requests.exceptions.SSLError:
-                raise
-            except requests.ConnectionError:
-                pass
+            except (requests.ConnectionError, requests.Timeout) as exc:
+                # The port forward may accept connections before the TLS listener starts.
+                if 'CERTIFICATE_VERIFY_FAILED' in str(exc):
+                    raise
             time.sleep(.5)
     raise RuntimeError('Service not ready: '+url)
 
