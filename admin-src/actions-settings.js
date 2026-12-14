@@ -152,5 +152,5 @@ registerAction(['upload'], async () => {
 });
 registerAction(['backup'], async ({ a }) => {
   const r = await api('backup', {}, true);
-  downloadBlob(await r.blob(), 'service-cms-backup.zip');
+  downloadBlob(await r.blob(), 'bazaltix-cms-backup.zip');
 });

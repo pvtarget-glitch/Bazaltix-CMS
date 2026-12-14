@@ -16,6 +16,8 @@ fi
 python3 tools/build-admin.py --check
 python3 tools/release_files.py
 php tests/release_cleanup.php
+php tests/catalog_media.php
+python3 tests/release_gate.py
 if [[ "$mode" == "--release" ]]; then python3 tests/release_build.py; fi
 php tests/inline240.php
 php tests/media250.php

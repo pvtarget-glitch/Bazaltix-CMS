@@ -317,7 +317,7 @@ function assertLegacyBackupBudget(): void
         $bytes=0;
         foreach(['state','page_history','global_history','trash'] as $table)$bytes+=(int)$db->query('SELECT coalesce(sum(length(CAST(payload AS BLOB))),0) FROM '.$table)->fetchColumn();
     }else{$bytes=(int)@filesize(ROOT.'/storage/local-dev.json');}
-    if($bytes>16*1024*1024)throw new RuntimeException('Архив слишком велик для site.json (16 МиБ). Используйте закрытую офлайн-копию: tools/offline-backup.py.');
+    if($bytes>BACKUP_JSON_LIMIT)throw new RuntimeException('Архив слишком велик для site.json (16 МиБ). Используйте закрытую офлайн-копию: tools/offline-backup.py.');
     assertBackupMemory($bytes);
 }
 function assertBackupMemory(int $bytes): void

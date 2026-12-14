@@ -1,5 +1,15 @@
 <?php
 declare(strict_types=1);
+// public/index.php must remain byte-identical across in-place updates.
+// exit() is common on cache hits, redirects and API responses.
+if (isset($releaseGate) && is_resource($releaseGate)) {
+    register_shutdown_function(static function () use ($releaseGate): void {
+        if (is_resource($releaseGate)) {
+            flock($releaseGate, LOCK_UN);
+            fclose($releaseGate);
+        }
+    });
+}
 require __DIR__ . "/bootstrap.php";
 $requestStarted = hrtime(true);
 ini_set("display_errors", "0");
@@ -108,6 +118,7 @@ if ($isAdmin) {
             umask(0077);
             $lock = fopen(ROOT . "/storage/login.lock", "c+");
             if (!$lock || !flock($lock, LOCK_EX)) {
+                if (is_resource($lock)) fclose($lock);
                 throw new RuntimeException("Не удалось проверить вход.");
             }
             try {

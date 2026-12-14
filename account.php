@@ -99,6 +99,7 @@ function changeAdminPassword(array $a): void
     umask(0077);
     $lock = fopen(accountAttemptFile("password-change"), "c+");
     if (!$lock || !flock($lock, LOCK_EX)) {
+        if (is_resource($lock)) fclose($lock);
         throw new RuntimeException("Не удалось проверить пароль.");
     }
     try {

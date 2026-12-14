@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
 """Prepare a trusted, unpacked release with offline site data; never switch a live server."""
+import subprocess, sys
 import argparse, hashlib, json, os, re, shutil, sqlite3, tempfile
+from contextlib import closing
 from pathlib import Path
 
 def digest(p):
-    with p.open('rb') as f: return hashlib.file_digest(f, 'sha256').hexdigest()
+    checksum = hashlib.sha256()
+    with p.open('rb') as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+            checksum.update(chunk)
+    return checksum.hexdigest()
+
 
 def check_tree(p):
     if p.is_symlink() or not p.is_dir(): raise ValueError(f'Некорректный каталог: {p}')
@@ -18,7 +25,7 @@ def verify_storage(target):
     if sqlite.is_file() and local.is_file(): raise ValueError('Одновременно обнаружены SQLite и JSON: выберите рабочее хранилище до обновления')
     try:
         if sqlite.is_file():
-            with sqlite3.connect(sqlite.as_uri()+'?mode=ro', uri=True) as db:
+            with closing(sqlite3.connect(sqlite.as_uri()+'?mode=ro', uri=True)) as db:
                 if db.execute('PRAGMA quick_check').fetchall()!=[('ok',)]: raise ValueError('SQLite quick_check: повреждение базы')
                 row=db.execute('SELECT payload FROM state WHERE id=1').fetchone()
                 if not row: raise ValueError('В SQLite отсутствует состояние сайта')
@@ -39,6 +46,11 @@ def stage(old, release, dest, verify=False):
     for p in (old,release):
         if not (p/'core.php').is_file(): raise ValueError(f'Нет core.php: {p}')
         for d in ('storage','public/uploads'): check_tree(p/d)
+    if (old/'manifest.json').exists() or (old/'manifest.json').is_symlink():
+        # Use the verifier installed alongside this tool, never code from the snapshot.
+        verifier = Path(__file__).resolve().with_name('offline-backup.py')
+        if subprocess.run([sys.executable, str(verifier), 'verify', str(old)]).returncode:
+            raise ValueError('Не удалось проверить манифест резервной копии')
     check_tree(release)
     if any(x.name not in {'.gitkeep','.htaccess'} for x in (release/'storage').iterdir()): raise ValueError('Новая версия должна быть чистой')
     if not any((old/'storage'/x).is_file() for x in ('site.sqlite','local-dev.json')): raise ValueError('В старой версии нет базы')

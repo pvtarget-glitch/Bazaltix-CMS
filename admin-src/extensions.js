@@ -150,7 +150,7 @@ registerAction(['package-load'], async ({ el }) => {
 });
 registerAction(['theme-download'], ({ id }) => {
   const { title, design } = get(state.designThemes, id);
-  downloadJson({ format: 'service-cms.theme/1', title, design }, 'service-cms-theme-' + id + '.json');
+  downloadJson({ format: 'service-cms.theme/1', title, design }, 'bazaltix-cms-theme-' + id + '.json');
 });
 const sectionLooks = [
   ['Лаконичный', { variant: 'minimal', bg: 'white', spacing: 'compact', textAlign: 'left' }],

@@ -72,6 +72,7 @@ function factorThrottle(callable $fn): mixed
     umask(0077);
     $lock = fopen(accountAttemptFile("factor-attempts"), "c+");
     if (!$lock || !flock($lock, LOCK_EX)) {
+        if (is_resource($lock)) fclose($lock);
         throw new RuntimeException("Не удалось проверить код.");
     }
     try {
