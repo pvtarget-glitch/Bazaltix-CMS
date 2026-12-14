@@ -1,4 +1,4 @@
-# Разработка Bazaltix CMS 2.14.0
+# Разработка Bazaltix CMS
 
 ## PHP
 

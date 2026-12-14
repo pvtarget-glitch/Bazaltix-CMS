@@ -9,9 +9,9 @@
 
 [Вся документация](docs/README.md) · [Первый запуск](#первый-запуск) · [Руководство владельца](docs/user/USER-GUIDE.md) · [Установка на хостинге](docs/install/HOSTING.md) · [Разработка](CONTRIBUTING.md) · [История версий](CHANGELOG.md)
 
-**[Скачать Bazaltix CMS 2.14.0 Stable](https://github.com/pvtarget-glitch/Bazaltix-CMS/releases/download/v2.14.0/bazaltix-cms-v2.14.0.zip)** · [Подпись и контрольные суммы](https://github.com/pvtarget-glitch/Bazaltix-CMS/releases/tag/v2.14.0)
+**[Скачать последний стабильный выпуск](https://github.com/pvtarget-glitch/Bazaltix-CMS/releases/latest)** · Выберите `bazaltix-cms-vX.Y.Z.zip` в разделе Assets. Там же находятся подпись и контрольные суммы.
 
-Для действующего сайта используйте [инструкцию по обновлению](docs/install/UPDATES.md). Переход из админки поддерживается для компактной RC5 (2.13.7). Для RC4 и полной копии из Git нужен перенос в соседнюю папку.
+Для действующего сайта проверьте исходную версию в [инструкции по обновлению](docs/install/UPDATES.md). Для полной копии из Git нужен перенос в соседнюю папку.
 
 ![Редактор страницы с панелью блоков и предпросмотром](https://raw.githubusercontent.com/pvtarget-glitch/Bazaltix-CMS/main/.github/images/editor.jpg)
 

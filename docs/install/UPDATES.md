@@ -1,11 +1,10 @@
-# Обновления Bazaltix CMS
+# Обновление до Bazaltix CMS 2.14.1
 
-## Версия 2.14.0 Stable
+Проверьте наличие версии 2.14.1 в [GitHub Releases](https://github.com/pvtarget-glitch/Bazaltix-CMS/releases). Для установки нужен файл `bazaltix-cms-v2.14.1.zip` из Assets. Архивы Source code содержат полный репозиторий.
 
-Для установки и обновления используйте [готовый ZIP](https://github.com/pvtarget-glitch/Bazaltix-CMS/releases/download/v2.14.0/bazaltix-cms-v2.14.0.zip). Архивы Source code содержат полный репозиторий.
-
-- Компактная RC5 (2.13.7) поддерживает обновление через админку. Сначала сделайте полную копию сайта и проверьте переход на стенде.
-- С RC4 (2.13.6), предыдущих версий и из полной копии Git выполните [перенос в отдельный каталог](UPDATE.md). Не запускайте первичную установку поверх сайта и не заменяйте манифест вручную.
+- Для компактной 2.14.0 используйте подписанный канал из выпуска. Проверьте переход на копии сайта и заранее сделайте полную резервную копию.
+- Для более ранних версий, изменённого ядра и полной копии Git выполните [перенос в отдельный каталог](UPDATE.md). Не запускайте первичную установку поверх сайта.
+- Если включён SMTP, заранее подготовьте [PHPMailer 7.5+ ветки 7.x](NOTIFICATIONS.md) в `vendor/smtp/`. Обновление не устанавливает библиотеку. После перехода проверьте доставку тестового уведомления. При откате на 2.14.0 прежний код снова использует старый загрузчик SMTP.
 
 ## Подключение GitHub Releases
 
@@ -20,7 +19,7 @@
 
 Скачайте release-channel.json и bazaltix-release.pub на странице выпуска. Используйте утилиту из ранее проверенной поставки. Ключ в комплекте сам по себе не подтверждает происхождение архива.
 
-    php /trusted/tools/sign-release.php verify bazaltix-release.pub release-channel.json bazaltix-cms-v2.14.0.zip
+    php /trusted/tools/sign-release.php verify bazaltix-release.pub release-channel.json bazaltix-cms-v2.14.1.zip
 
 При успехе утилита напечатает Ed25519 + SHA-256 OK.
 
@@ -43,7 +42,7 @@
 
 Для каждой новой версии сначала сформируйте JSON командой release-channel.php, затем подпишите его. В примере release.zip — оригинальный ZIP с внутренним каталогом правильной версии. Входной и выходной JSON должны быть разными файлами.
 
-    php tools/release-channel.php release.zip 2.13.7 > input.json
+    php tools/release-channel.php release.zip 2.14.0 > input.json
     php tools/sign-release.php sign /private/release.key input.json release.zip > release-channel.json
     php tools/sign-release.php verify /private/release.pub release-channel.json release.zip
 
@@ -53,7 +52,7 @@
 
 Вместо локального файла можно задать SERVICE_CMS_RELEASE_CHANNEL с прямым HTTPS-адресом JSON без перенаправлений в окружении PHP. Общего сервера релизов нет. Команда для выпуска своего файла из проверенного архива
 
-    php tools/release-channel.php bazaltix-cms-v2.14.0.zip 2.13.7 > release-channel.json
+    php tools/release-channel.php bazaltix-cms-v2.14.1.zip 2.14.0 > release-channel.json
 
 Поддерживаются только совместимые сборки SQLite layout 1 без изменения структуры базы и защищённых файлов загрузчика. Если файлы ядра менялись вручную или проверка не пройдена, используйте отдельную установку по docs/install/UPDATE.md. Перед заменой сохраняется снимок в storage/updates, включая предыдущий код, базу, загруженные фото и настройки. Это конфиденциальные данные. Следите за местом, снимки автоматически не удаляются. Сохраните снимок для возможного отката.
 
