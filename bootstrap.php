@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 // An anonymous cache hit only needs the hosting guard and storage access.
 const ROOT = __DIR__;
-const VERSION = '2.14.2';
+const VERSION = '2.14.3';
 require_once ROOT.'/security.php';
 const BACKUP_ZIP_LIMIT = 64 * 1024 * 1024;
 const BACKUP_JSON_LIMIT = 16 * 1024 * 1024;

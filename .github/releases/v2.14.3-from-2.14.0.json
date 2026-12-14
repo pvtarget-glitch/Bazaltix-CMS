@@ -1,0 +1,12 @@
+{
+    "product": "service-cms",
+    "version": "2.14.3",
+    "from": "2.14.0",
+    "sha256": "262556134157abb20a62c60ccdab15d70fda9ac4ed0e22eae1a8b9e167708703",
+    "php": "8.2.0",
+    "layout": 1,
+    "blockApi": 1,
+    "themeApi": 1,
+    "changes": "## 2.14.3 — совместимость резервных копий и настройка хостинга\n\n- Восстановление контента теперь принимает копии версий 2.14.1 и 2.14.2. Поддержка копий 2.14.0 сохранена.\n- В примерах Apache и Nginx используется \/var\/www\/bazaltix-cms\/public. Переименовывать каталог работающего сайта не требуется.\n- В исходниках для SMTP оставлен composer-smtp.json. В установочном ZIP старый composer.json сохранён для совместимости обновлений. Для установки PHPMailer используйте инструкцию docs\/install\/NOTIFICATIONS.md.\n- В инструкции по ручному обновлению указаны файлы подписи для каждой версии 2.14.x.",
+    "signature": "mLmPo2hqEJyGC\/s0yMG3yuBCVEyfZny3YgMTrqCk7McsCz65Oyvbt9iBezcBlYxL0ZH1D\/rppqNVuj1Mz5P0CQ=="
+}

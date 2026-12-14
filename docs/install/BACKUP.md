@@ -12,11 +12,11 @@ Python 3.8+, SQLite layout 1. Сначала остановите сервер �
 
 ```bash
 cd ~/Projects
-SOURCE=service-cms-ready-2140 # укажите реальную папку установленного сайта
+SOURCE=bazaltix-ready-2143 # укажите реальную папку установленного сайта
 test -f "$SOURCE/storage/site.sqlite" && \
-python3 service-cms-v2.14.2/tools/offline-backup.py create \
+python3 service-cms-v2.14.3/tools/offline-backup.py create \
   "$SOURCE" service-cms-private-snapshot --offline && \
-python3 service-cms-v2.14.2/tools/offline-backup.py verify service-cms-private-snapshot
+python3 service-cms-v2.14.3/tools/offline-backup.py verify service-cms-private-snapshot
 ```
 
 Если в корне исходного каталога есть `manifest.json`, утилита `stage-update.py` перед переносом сверяет состав файлов и SHA-256 через соседний `offline-backup.py`. Храните обе утилиты вместе. Отдельная команда `verify` в примере обязательна для проверки наличия самого манифеста. Контрольные суммы помогают обнаружить повреждение данных. Храните снимок в доверенном закрытом месте, поскольку тот, кто может менять и файлы, и манифест, может пересчитать суммы.
@@ -29,9 +29,9 @@ python3 service-cms-v2.14.2/tools/offline-backup.py verify service-cms-private-s
 
 ```bash
 cd ~/Projects
-python3 service-cms-v2.14.2/tools/offline-backup.py verify service-cms-private-snapshot && \
-python3 service-cms-v2.14.2/tools/stage-update.py \
-  service-cms-private-snapshot service-cms-v2.14.2 service-cms-restored --offline --verify-data && \
+python3 service-cms-v2.14.3/tools/offline-backup.py verify service-cms-private-snapshot && \
+python3 service-cms-v2.14.3/tools/stage-update.py \
+  service-cms-private-snapshot service-cms-v2.14.3 service-cms-restored --offline --verify-data && \
 cd service-cms-restored && unset SERVICE_CMS_STORAGE && \
 php -S 127.0.0.1:8080 -t public router.php
 ```
