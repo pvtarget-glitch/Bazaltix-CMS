@@ -307,7 +307,13 @@ function adminSummary(?array $snapshot = null): array
     try {
         $d=$snapshot ?? readActiveSite();
         if(!validAdminSession($d))throw new RuntimeException('Сессия устарела.');
-        foreach(['pages','globalBlocks'] as $key){foreach($d[$key] as &$r)$r['history']=[];unset($r);}
+        foreach (['pages', 'globalBlocks'] as $key) {
+            foreach ($d[$key] as $index => $row) {
+                if (($row['history'] ?? null) !== []) {
+                    $d[$key][$index]['history'] = [];
+                }
+            }
+        }
         if($db){$d['trash']=[];$q=$db->query('SELECT payload FROM trash ORDER BY position');while(($raw=$q->fetchColumn())!==false)$d['trash'][]=trashSummary(decodeStorage($raw));}
         else $d['trash']=array_map('trashSummary',$d['trash']);
         if($db)$db->commit();

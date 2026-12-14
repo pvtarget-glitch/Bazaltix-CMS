@@ -13,3 +13,15 @@ const BACKUP_ENTRY_LIMIT = 1600;
 require_once ROOT.'/storage.php';
 require_once ROOT.'/performance.php';
 require_once ROOT."/domain/responsive.php";
+
+/** Pass a fixed operation name. Messages and traces may contain private data. */
+function logCmsFailure(string $operation, Throwable $error): void
+{
+    $kind = match (true) {
+        $error instanceof PDOException => 'database',
+        $error instanceof JsonException => 'json',
+        $error instanceof RuntimeException => 'runtime',
+        default => 'internal',
+    };
+    error_log("Bazaltix CMS: $operation failed ($kind)");
+}

@@ -60,6 +60,8 @@ jobs:
         if: matrix.browser == 'chromium'
         run: |
           python3 tests/storage_rc3.py
+          python3 tests/admin_rc4.py
+          python3 tests/api_errors.py
           python3 tests/navigation_security.py
           python3 tests/account_security.py
           python3 tests/two_factor.py
