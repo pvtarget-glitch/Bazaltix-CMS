@@ -21,12 +21,13 @@ if (toggle && menu && !menu.closest('.mobileMenu-open')) {
   narrow.addEventListener('change', () => update(false));
 }
 
-// First-party, opt-in measurement. No cookies or external resources.
+// First-party metrics with optional self-hosted Analytics after consent.
 (() => {
   const choice = document.querySelector('[data-metric-page]');
   if (!choice || window.top !== window || navigator.doNotTrack === '1' || navigator.globalPrivacyControl)
     return;
-  const consent = 'cms:stats:allow',
+  const collector = choice.dataset.collector;
+  const consent = collector ? 'cms:stats:allow:' + collector : 'cms:stats:allow',
     session = 'cms:stats:day';
   let box,
     active = false;
@@ -89,13 +90,44 @@ if (toggle && menu && !menu.closest('.mobileMenu-open')) {
     } catch {}
     return payload;
   }
+  let ticket;
+  const visitKey = 'bz.visit.' + collector;
+  async function measure(event, payload) {
+    if (!collector || !allowed()) return;
+    try {
+      let visit = JSON.parse(sessionStorage.getItem(visitKey) || 'null');
+      if (!visit || Date.now() - visit.at >= 1800000) {
+        visit = {id: Array.from(crypto.getRandomValues(new Uint8Array(16)),
+          b => b.toString(16).padStart(2, '0')).join('')};
+      }
+      visit.at = Date.now();
+      sessionStorage.setItem(visitKey, JSON.stringify(visit));
+      const from = document.referrer && new URL(document.referrer);
+      const path = location.pathname.split('/').map(s =>
+        !s || /^[a-zA-Z_-][a-zA-Z0-9_-]{0,31}$/.test(s) ? s : '~').join('/').slice(0,160);
+      const body = JSON.stringify({sid:visit.id, event:event==='views'?'view':event, path,
+        ref:from && from.origin!==location.origin ? from.hostname : '',
+        source:payload.utm_source||'', medium:payload.utm_medium||'', campaign:payload.utm_campaign||''});
+      const res = await fetch(collector, {method:'POST', body, credentials:'omit',
+        redirect:'error', referrerPolicy:'no-referrer', keepalive:true});
+      if (event==='views' && res.ok && allowed()) ticket = res.headers.get('X-Visit');
+    } catch {}
+  }
+  window.addEventListener('message', e => {
+    if (e.data!=='bz.forms.visit' || !ticket || !allowed() || !e.ports[0]) return;
+    const frame = document.querySelector('iframe[data-bz-forms]');
+    if (frame && frame.contentWindow===e.source && new URL(frame.src).origin===e.origin)
+      e.ports[0].postMessage(ticket);
+  });
   function send(event) {
     if (!allowed()) return;
     try {
+      const payload = info();
+      measure(event, payload);
       fetch('/?cms-event=1', {
         method: 'POST',
         headers: { 'X-CMS-Metric': '1', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...info(), event }),
+        body: JSON.stringify({ ...payload, event }),
         keepalive: true,
         referrerPolicy: 'no-referrer',
       }).catch(() => {});
@@ -137,6 +169,8 @@ if (toggle && menu && !menu.closest('.mobileMenu-open')) {
     box.setAttribute('aria-label', 'Статистика сайта');
     box.innerHTML =
       '<strong>Разрешить статистику сайта?</strong><p>Запомним ваш выбор. С вашего согласия будем считать просмотры, нажатия и заявки, а также учитывать источник перехода. Случайный код браузера меняется каждый день. Выбор можно изменить внизу страницы. <a href="/legal#privacy">Политика</a></p><div><button type="button" value="yes">Разрешить</button><button type="button" value="no">Отказаться</button></div>';
+    if (collector) box.querySelector('p').prepend(
+      'Bazaltix Analytics получит путь страницы, источник, UTM и события. Встроенная форма может связать визит с созданием и выполнением заказа. ');
     box.onclick = (e) => {
       if (!e.target.matches('button')) return;
       const value = e.target.value;
@@ -144,8 +178,13 @@ if (toggle && menu && !menu.closest('.mobileMenu-open')) {
       box = null;
       try {
         localStorage.setItem(consent, value);
-        if (value === 'yes') start();
+        if (value === 'yes') {
+          if (active && collector && !ticket) send('views');
+          else start();
+        }
         else {
+          ticket = null;
+          sessionStorage.removeItem(visitKey);
           localStorage.removeItem(session);
           sessionStorage.removeItem('cms:stats:source');
         }

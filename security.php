@@ -2,10 +2,26 @@
 /** Deployment and session safeguards. Forwarded headers are deliberately not trusted. */
 function isHttps():bool{return isset($_SERVER['HTTPS'])&&in_array(strtolower((string)$_SERVER['HTTPS']),['on','1'],true);}
 function localDevelopment():bool{return PHP_SAPI==='cli-server'&&in_array($_SERVER['REMOTE_ADDR']??'',['127.0.0.1','::1'],true);}
+// Deployment-only connections. Page content cannot extend CSP or supply scripts.
+function bzPublicLinks():array{
+ $site=(string)getenv('BZ_ANALYTICS_SITE');
+ $url=rtrim((string)getenv('BZ_ANALYTICS_URL'),'/');
+ $form=rtrim((string)getenv('BZ_FORMS_URL'),'/');
+ $host='(?:https://[a-zA-Z0-9.-]+|http://(?:localhost|127[.]0[.]0[.]1))(?::[0-9]{1,5})?';
+ if(!preg_match("~^$host$~D",$url)||!preg_match('~^[0-9a-f]{24}$~D',$site))$url='';
+ if(!preg_match("~^($host)/f/[a-f0-9]{32}$~D",$form,$match))$form='';
+ return [$url,$url!==''?$url.'/api/collect/'.$site:'',$form,$match[1]??''];
+}
 function securityHeaders():void{
+ $stats=$frames='';
+ if(!isset($_GET['admin'])&&!preg_match('~^/(?:admin|api)(?:/|$)~',parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH)?:'/')){
+  [$stats,,,$frames]=bzPublicLinks();
+  if($stats!=='')$stats=' '.$stats;
+  if($frames!=='')$frames=' '.$frames;
+ }
  header('X-Content-Type-Options: nosniff');header('Referrer-Policy: no-referrer');header('X-Frame-Options: DENY');
  header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()');
- header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self'; connect-src 'self'; frame-src 'self' about:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'");
+ header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self'; connect-src 'self'$stats; frame-src 'self' about:$frames; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'");
  if(isHttps())header('Strict-Transport-Security: max-age=31536000');
 }
 function deploymentGuard():void{
