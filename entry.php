@@ -81,10 +81,34 @@ if ($isAdmin) {
     }
     if (
         !empty($_SESSION["ok"]) &&
-        !(($_GET["api"] ?? "") === "requests-count" ? validAdminSession($d) : touchAdminSession($d))
+        (($_SESSION["hubUntil"] ?? PHP_INT_MAX) <= time() || !(($_GET["api"] ?? "") === "requests-count" ? validAdminSession($d) : touchAdminSession($d)))
     ) {
         forgetAdminSession();
         $_SESSION = [];
+    }
+    if ($path === '/admin' && ($_GET['hub'] ?? '') === '1' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        require_once ROOT . '/hub-login.php';
+        try {
+            $verified = readActiveSite();
+            $actor = hubActor($verified, $_POST['ticket'] ?? '', (string)getenv('BAZALTIX_HUB_ORIGIN'),
+                (string)getenv('BAZALTIX_HUB_KEY'), ROOT . '/storage/hub-tickets.sqlite');
+            if ($actor !== null) {
+                $GLOBALS['loginActor'] = $actor;
+                $verified = verifySecondFactor($verified, '');
+                forgetAdminSession();
+                $_SESSION = [];
+                if (!session_regenerate_id(true)) throw new RuntimeException();
+                registerAdminSession($verified);
+                $_SESSION['hubUntil'] = time() + 900;
+                auditEvent('login');
+                header('Location: /admin', true, 303);
+                exit();
+            }
+        } catch (Throwable $e) {
+            logCmsFailure('hub-login', $e);
+        }
+        http_response_code(403);
+        exit('<meta charset="utf-8">Вход через Hub недоступен. <a href="/admin">Войти локально</a>');
     }
     $_SESSION["csrf"] ??= bin2hex(random_bytes(32));
     if(isset($_GET['industryPreview']) && $_SERVER['REQUEST_METHOD']==='GET'){

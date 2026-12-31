@@ -66,3 +66,7 @@ php -S 127.0.0.1:8080 -t public router.php
 ## Лицензия
 
 [MIT](LICENSE.md) · © 2026 pvtarget-glitch. [Состав поставки и внешние зависимости](docs/developer/OPEN-SOURCE.md).
+
+### Необязательный вход через Bazaltix Hub
+
+[Настройка Hub](https://github.com/pvtarget-glitch/Bazaltix-Hub/blob/main/SSO.md) для ветки main требует PDO SQLite, переменные окружения PHP `BAZALTIX_HUB_ORIGIN` и `BAZALTIX_HUB_KEY`. Укажите логин активного сотрудника или `owner` для полного доступа. Если включена двухфакторная защита, используйте обычную форму входа. Успешный вход заменяет текущую сессию CMS во всех вкладках этого браузера на 15 минут. По умолчанию интеграция отключена.
