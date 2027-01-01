@@ -275,9 +275,9 @@ if ($isAdmin) {
     );
     echo '<meta name="page-recovery" content="' .
         e($recoveryKey) .
-        '"><div id="app"></div><noscript>Для редактора нужен JavaScript.</noscript><script src="/assets/admin.js?v=' .
+        '"><div id="app" data-form-catalog="' . e(json_encode(bzFormsCatalog()['forms'], JSON_THROW_ON_ERROR)) . '"></div><noscript>Для редактора нужен JavaScript.</noscript><script src="/assets/admin.js?v=' .
         e(VERSION) .
-        '" defer></script></body></html>';
+        '-forms1" defer></script></body></html>';
     exit();
 }
 if ($_SERVER["REQUEST_METHOD"] !== "GET" && $_SERVER["REQUEST_METHOD"] !== "HEAD") {

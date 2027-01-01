@@ -145,6 +145,11 @@ function cleanBlock(array $b): array
     $out["buttonLabel"] = s($b["buttonLabel"] ?? "", 100);
     $out["heroArt"] = $type === "hero" && is_string($b['heroArt']??null) && ($b['heroArt']==='washer'||isset(industries()[$b['heroArt']])) ? $b['heroArt'] : 'none' ;
     if ($type === "form") {
+        if (isset($b['formsId']) && $b['formsId']!=='') {
+            if (!is_string($b['formsId']) || !preg_match('/^[a-f0-9]{32}$/D',$b['formsId']))
+                throw new RuntimeException('Выберите форму из каталога Bazaltix Forms.');
+            $out['formsId']=$b['formsId'];
+        }
         $out["formName"] = ($b["formName"] ?? false) === true;
         $out["formMessage"] = ($b["formMessage"] ?? false) === true;
     }

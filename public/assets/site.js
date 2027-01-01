@@ -115,7 +115,7 @@ if (toggle && menu && !menu.closest('.mobileMenu-open')) {
   }
   window.addEventListener('message', e => {
     if (e.data!=='bz.forms.visit' || !ticket || !allowed() || !e.ports[0]) return;
-    const frame = document.querySelector('iframe[data-bz-forms]');
+    const frame = Array.from(document.querySelectorAll('iframe[data-bz-forms]')).find(f=>f.contentWindow===e.source);
     if (frame && frame.contentWindow===e.source && new URL(frame.src).origin===e.origin)
       e.ports[0].postMessage(ticket);
   });

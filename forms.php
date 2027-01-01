@@ -109,7 +109,7 @@ function publishedForm(array $d, string $pid, string $bid): ?array
             }
             foreach ($p["blocks"] as $placement) {
                 $b = resolveSharedBlock($placement, $d);
-                if ($b && $b["id"] === $bid && $b["visible"] && $b["type"] === "form") {
+                if ($b && $b["id"] === $bid && $b["visible"] && $b["type"] === "form" && empty($b["formsId"])) {
                     return [$p, $b];
                 }
             }
@@ -121,6 +121,24 @@ function publishedForm(array $d, string $pid, string $bid): ?array
 function renderRequestForm(array $b, array $p, array $d, bool $preview): void
 {
     $x = $d["settings"];
+    $id = $b['formsId'] ?? '';
+    if ($id !== '') {
+        $catalog = bzFormsCatalog();
+        $title = $catalog['forms'][$id] ?? '';
+        if (!$preview && $title==='') return;
+        echo '<section class="section request-form"' . ($preview?' data-edit-block="'.e($b['id']).'"':'') . '><div class="section-body">';
+        if ($b['title']!=='') echo '<h2>'.e($b['title']).'</h2>';
+        if ($b['text']!=='') echo '<p class="prose">'.e($b['text']).'</p>';
+        if ($preview) {
+            echo '<p>Bazaltix Forms · '.e($title ?: 'Форма отсутствует в каталоге').'</p>';
+        } else {
+            $link = e($catalog['origin'].'/f/'.$id);
+            echo '<iframe data-bz-forms loading="lazy" referrerpolicy="no-referrer" width="100%" height="740" style="border:0" title="'.e($title).'" src="'.$link.'"></iframe>';
+            echo '<a href="'.$link.'" target="_blank" rel="noopener noreferrer">Открыть форму отдельно</a>';
+        }
+        echo '</div></section>';
+        return;
+    }
     if (!$preview && (!formsReady($x) || formKey($d) === "" || db() === null)) {
         return;
     }

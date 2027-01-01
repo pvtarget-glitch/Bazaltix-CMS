@@ -40,6 +40,7 @@ const revisionLabels = {
   textAlign: 'Выравнивание',
   titleColor: 'Цвет заголовка',
   textColor: 'Цвет текста',
+  formsId: 'ID Bazaltix Forms',
   formName: 'Имя в форме',
   formMessage: 'Сообщение в форме',
   heroArt: 'Иллюстрация',

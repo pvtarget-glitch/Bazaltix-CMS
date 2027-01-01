@@ -88,7 +88,7 @@ function cacheReport(?string $operation=null): array
         ensureRouteIndex(db());
         $digest=db()->query('SELECT digest FROM cms_generation WHERE id=1')->fetchColumn();
         $q=$cache->prepare('SELECT count(*) AS entries,coalesce(sum(bytes),0) AS bytes FROM html WHERE digest=? AND created>?');
-        $q->execute([VERSION.'-'.$digest,time()-900]);
+        $q->execute([bzCacheVersion().'-'.$digest,time()-900]);
         return ['available'=>true,'routes'=>(int)db()->query('SELECT count(*) FROM cms_paths')->fetchColumn()]
             +$cache->query('SELECT enabled,hits,misses,hit_us,miss_us FROM stats WHERE id=1')->fetch(PDO::FETCH_ASSOC)
             +$q->fetch(PDO::FETCH_ASSOC);
@@ -99,6 +99,11 @@ function cacheReport(?string $operation=null): array
     }
 }
 
+function bzCacheVersion():string
+{
+    $catalog=bzFormsCatalog();
+    return VERSION.($catalog['origin'] ? '-'.hash('sha256',serialize($catalog)) : '');
+}
 function cacheProbe(string $path,int $start): ?array
 {
     if ($_SERVER['REQUEST_METHOD']!=='GET'||$_GET||$_COOKIE||!empty($_SERVER['HTTP_COOKIE'])||
@@ -115,7 +120,7 @@ function cacheProbe(string $path,int $start): ?array
         $q->closeCursor();
         if (!$route) return null;
         $route['path']=$path;
-        $route['digest']=VERSION.'-'.$route['digest'];
+        $route['digest']=bzCacheVersion().'-'.$route['digest'];
         if ($route['dynamic']) return $route;
         $cache=htmlStore();
         $q=$cache->prepare('SELECT s.epoch,h.body FROM stats s LEFT JOIN html h

@@ -3,6 +3,29 @@
 function isHttps():bool{return isset($_SERVER['HTTPS'])&&in_array(strtolower((string)$_SERVER['HTTPS']),['on','1'],true);}
 function localDevelopment():bool{return PHP_SAPI==='cli-server'&&in_array($_SERVER['REMOTE_ADDR']??'',['127.0.0.1','::1'],true);}
 // Deployment-only connections. Page content cannot extend CSP or supply scripts.
+function bzFormsCatalog():array {
+    static $catalog = null;
+    if ($catalog !== null) return $catalog;
+    $catalog = ['origin'=>'', 'forms'=>[]];
+    if (!defined('ROOT')) return $catalog;
+    $file = ROOT.'/storage/bazaltix-forms.json';
+    if (!is_file($file) || is_link($file)) return $catalog;
+    $raw = @file_get_contents($file,false,null,0,1048577);
+    if (!$raw || strlen($raw)>1048576) return $catalog;
+    $data = json_decode($raw,true,8);
+    $origin = $data['origin'] ?? null;
+    if (($data['format']??null)!=='bazaltix.forms/1' || !is_array($data['forms']??null) ||
+        !is_string($origin) || !preg_match('~^(?:https://[a-zA-Z0-9.-]+|http://(?:localhost|127[.]0[.]0[.]1))(?::[0-9]{1,5})?$~D',$origin) ||
+        !filter_var($origin,FILTER_VALIDATE_URL)) return $catalog;
+    foreach ($data['forms'] as $row) {
+        $id = $row['id']??null;
+        $title = $row['title']??null;
+        if (is_string($id) && preg_match('/^[a-f0-9]{32}$/D',$id) && is_string($title) && trim($title)!=='')
+            $catalog['forms'][$id] = $title;
+    }
+    if ($catalog['forms']) $catalog['origin']=$origin;
+    return $catalog;
+}
 function bzPublicLinks():array{
  $site=(string)getenv('BZ_ANALYTICS_SITE');
  $url=rtrim((string)getenv('BZ_ANALYTICS_URL'),'/');
@@ -17,6 +40,7 @@ function securityHeaders():void{
  if(!isset($_GET['admin'])&&!preg_match('~^/(?:admin|api)(?:/|$)~',parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH)?:'/')){
   [$stats,,,$frames]=bzPublicLinks();
   if($stats!=='')$stats=' '.$stats;
+  $frames=trim($frames.' '.bzFormsCatalog()['origin']);
   if($frames!=='')$frames=' '.$frames;
  }
  header('X-Content-Type-Options: nosniff');header('Referrer-Policy: no-referrer');header('X-Frame-Options: DENY');
