@@ -68,6 +68,24 @@ if ($isAdmin) {
         header("Location: /admin", true, 302);
         exit();
     }
+    if ($path === '/admin' && ($_GET['hub'] ?? '') === 'search' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        header('Cache-Control: no-store');
+        require_once ROOT . '/hub-login.php';
+        $auth = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+        try {
+            $query = json_decode(file_get_contents('php://input', false, null, 0, 2048), true)['query'] ?? null;
+            $actor = str_starts_with($auth, 'Bearer ') ? hubActor($d, substr($auth, 7),
+                (string)getenv('BAZALTIX_HUB_ORIGIN'), (string)getenv('BAZALTIX_HUB_KEY'),
+                ROOT . '/storage/hub-tickets.sqlite', false, true) : null;
+            if ($actor !== null && is_string($query) && preg_match('/^.{2,100}$/uD', trim($query))) {
+                $results = hubSearch($d, $actor, trim($query));
+                if ($results !== null) reply(['results'=>$results]);
+            }
+        } catch (Throwable $e) {
+            logCmsFailure('hub-search', $e);
+        }
+        reply(['error'=>'Поиск недоступен'], 403);
+    }
     if ($path === '/admin' && ($_GET['hub'] ?? '') === 'inbox' && $_SERVER['REQUEST_METHOD'] === 'GET') {
         require_once ROOT . '/hub-login.php';
         $auth = $_SERVER['HTTP_AUTHORIZATION'] ?? '';

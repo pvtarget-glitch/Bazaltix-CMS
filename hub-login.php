@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 // The issuer only sends compact HS256 JWTs. Never select a key or algorithm from input.
-function hubActor(array $site, string $ticket, string $origin, string $key, string $file, bool $inbox = false): ?string
+function hubActor(array $site, string $ticket, string $origin, string $key, string $file, bool $inbox = false, bool $search = false): ?string
 {
     if (!preg_match('/^[a-f0-9]{64}$/D', $key) || $origin === '' ||
         ($_SERVER['HTTP_ORIGIN'] ?? '') !== $origin || strlen($ticket) > 2048 ||
@@ -15,7 +15,7 @@ function hubActor(array $site, string $ticket, string $origin, string $key, stri
     $c = $decode($body);
     $login = $c['account'] ?? null;
     if (($h['alg'] ?? '') !== 'HS256' || ($h['typ'] ?? '') !== 'JWT' ||
-        ($c['iss'] ?? '') !== $origin || ($c['aud'] ?? '') !== ($inbox ? 'bazaltix:inbox:cms' : 'bazaltix:cms') ||
+        ($c['iss'] ?? '') !== $origin || ($c['aud'] ?? '') !== ($search ? 'bazaltix:search:cms' : ($inbox ? 'bazaltix:inbox:cms' : 'bazaltix:cms')) ||
         !is_string($c['sub'] ?? null) || !is_string($login) || !preg_match('/^[a-z0-9_.-]{1,32}$/D', $login) ||
         !is_int($c['iat'] ?? null) || $c['iat'] > time() || ($c['exp'] ?? 0) !== $c['iat'] + 30 ||
         $c['exp'] <= time() || !is_string($c['jti'] ?? null) || !preg_match('/^[0-9a-f]{48}$/D', $c['jti'])) return null;
@@ -54,4 +54,22 @@ function hubInbox(array $site, string $actor): array
     }
     usort($events, static fn($a,$b) => $b['at'] <=> $a['at']);
     return array_slice($events, 0, 30);
+}
+
+function hubSearch(array $site, string $actor, string $query): ?array
+{
+    $GLOBALS['loginActor'] = $actor;
+    if (!userAllows($site, 'requests-list') || !db()) return null;
+    require_once ROOT . '/api/crm.php';
+    $matches = crmFilter(['query'=>$query]);
+    $rows = requestDb()->query('SELECT payload FROM form_requests
+        WHERE expires > ' . time() . ' ORDER BY created DESC,id DESC');
+    $results = [];
+    while (($raw = $rows->fetchColumn()) !== false) {
+        $row = crmRow($raw);
+        if (!$matches($row)) continue;
+        $results[] = ['kind'=>'request', 'obj'=>$row['id'], 'title'=>$row['form']];
+        if (count($results) >= 10) break;
+    }
+    return $results;
 }
