@@ -34,6 +34,11 @@ api('state')
     await initRecovery();
     state = d;
     if (!isOwner()) view = ['pages', 'seo', 'requests', 'media', 'prices', 'menu', 'security'].find(canView);
+    if (/^#cms=[a-f0-9]{16}$/.test(location.hash) && can('requests')) view = 'requests';
+    if (location.hash === '#cms=audit' && can('audit')) {
+      view = 'security';
+      history.replaceState(null, '', '/admin');
+    }
     const id = new URLSearchParams(location.search).get('edit');
     const row = id && get(state.pages, id);
     if (row && can('drafts')) openEditor(row);

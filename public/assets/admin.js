@@ -2277,7 +2277,9 @@ async function requestBadge() {
 }
 function requestsView() {
   requestPage = 1;
-  crmFilters = {};
+  const targetId = /^#cms=([a-f0-9]{16})$/.exec(location.hash);
+  crmFilters = targetId ? { query: targetId[1] } : {};
+  if (targetId) history.replaceState(null, '', '/admin');
   return (
     pageHeader(
       'Заявки',
@@ -8260,6 +8262,11 @@ api('state')
     await initRecovery();
     state = d;
     if (!isOwner()) view = ['pages', 'seo', 'requests', 'media', 'prices', 'menu', 'security'].find(canView);
+    if (/^#cms=[a-f0-9]{16}$/.test(location.hash) && can('requests')) view = 'requests';
+    if (location.hash === '#cms=audit' && can('audit')) {
+      view = 'security';
+      history.replaceState(null, '', '/admin');
+    }
     const id = new URLSearchParams(location.search).get('edit');
     const row = id && get(state.pages, id);
     if (row && can('drafts')) openEditor(row);

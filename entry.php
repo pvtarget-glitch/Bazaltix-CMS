@@ -68,6 +68,19 @@ if ($isAdmin) {
         header("Location: /admin", true, 302);
         exit();
     }
+    if ($path === '/admin' && ($_GET['hub'] ?? '') === 'inbox' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+        require_once ROOT . '/hub-login.php';
+        $auth = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+        try {
+            $actor = str_starts_with($auth, 'Bearer ') ? hubActor($d, substr($auth, 7),
+                (string)getenv('BAZALTIX_HUB_ORIGIN'), (string)getenv('BAZALTIX_HUB_KEY'),
+                ROOT . '/storage/hub-tickets.sqlite', true) : null;
+            if ($actor !== null) reply(['events'=>hubInbox($d, $actor)]);
+        } catch (Throwable $e) {
+            logCmsFailure('hub-inbox', $e);
+        }
+        reply(['error'=>'Доступ к ленте закрыт'], 403);
+    }
     session_start();
     if ($compactRead) {
         try {

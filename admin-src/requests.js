@@ -33,7 +33,9 @@ async function requestBadge() {
 }
 function requestsView() {
   requestPage = 1;
-  crmFilters = {};
+  const targetId = /^#cms=([a-f0-9]{16})$/.exec(location.hash);
+  crmFilters = targetId ? { query: targetId[1] } : {};
+  if (targetId) history.replaceState(null, '', '/admin');
   return (
     pageHeader(
       'Заявки',
